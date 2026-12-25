@@ -3,18 +3,18 @@
   "rows": [
     {
       "facts": 1000,
-      "recall_ms": 12.9,
-      "remember_ms": 1.0
+      "recall_ms": 15.1,
+      "remember_ms": 0.8
     },
     {
       "facts": 10000,
-      "recall_ms": 130.7,
-      "remember_ms": 1.0
+      "recall_ms": 151.2,
+      "remember_ms": 0.8
     },
     {
       "facts": 50000,
-      "recall_ms": 724.6,
-      "remember_ms": 1.1
+      "recall_ms": 819.0,
+      "remember_ms": 0.9
     }
   ]
 }
