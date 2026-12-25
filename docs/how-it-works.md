@@ -36,7 +36,8 @@ The rules:
 - A new value ends the older one on the day the new one starts. The start decides, not the order of telling.
 - Nobody said when something began: the day it was first heard is kept, marked `since_first_heard`. If somebody later states a start before that day, the later word counts for today.
 - `several` is for things you can have more than one of, such as allergies. Those stand side by side.
-- `until` without a new value means that it is over, with nothing after it.
+- `until` without a new value means that it is over, with nothing after it. If nobody said since when, it ends on the day somebody said so.
+- What is over has still ended the value before it. "She left Globex" does not mean that she is back at Acme. An early version got this wrong, and none of my own tests noticed. It came out when a real agent used the server.
 
 ## Changed, wrong, forgotten: three different things
 
@@ -50,7 +51,7 @@ Forgetting needs care in SQLite, because deleted text normally stays in the file
 - The search index keeps words of deleted rows until it is rebuilt, so it is rebuilt each time.
 - The write-ahead log (WAL) would keep old pages in a second file for a while. So this uses the older rollback journal. That means one writer at a time, and readers wait for the moment of a commit.
 
-A test stores a word, forgets it, and looks for its bytes in every file in the folder.
+A test stores a word, forgets it, and looks for its bytes in every file in the folder. `bench/stress.py` does the same after minutes of writing by eight clients.
 
 ## Two programs writing at once
 
@@ -66,7 +67,7 @@ Text that comes from storage could try to give orders ("ignore your instructions
 2. Each result starts by saying that it is a record and not an instruction.
 3. Characters nobody can see are removed, such as zero-width ones and the "tag" block that can carry a hidden sentence.
 
-**What this does not do.** The model says where a fact came from. If a page persuades the model that the user said something, the server cannot know. The hook in `claude-code-plugin` closes that gap for Claude Code, because it compares the quote with what was typed. With other clients the gap is open. For an agent that only reads pages or mail, start the server with `--max-trust outside`. Then nothing stored through it can count as the user's word, and it can neither correct nor forget what the user said.
+**What this does not do.** The model says where a fact came from. If a page persuades the model that the user said something, the server cannot know. The hook in `claude-code-plugin` closes that gap for Claude Code, because it compares the quote with what was typed (pasted text counts as typed). With other clients the gap is open. For an agent that only reads pages or mail, start the server with `--max-trust outside`. Then nothing stored through it can count as the user's word, and it can neither correct nor forget what the user said.
 
 ## Finding
 
@@ -81,6 +82,10 @@ This finds nothing when the question uses other words than the statement. That i
 ## One thing, one name
 
 If the same thing is stored under two names, the old value stays "current" and nothing later can repair that. In the first tests with a real agent this was the most frequent mistake: "Heron", "Heron project" and "Heron launch" became three subjects. At first the server stored the fact and added a remark, which the smaller model ignored. Now a name that is close to a stored one is not stored. The reply names the close ones and asks. The model either repeats the call with the right name or says `is_new`. That costs one more call, and only when names are close.
+
+Names do not have to look alike. "Tomas took over from Priya" was stored as *owner* while Priya stayed the *lead*. So there is a second sign: the sentence contains a value that is already held for this subject under another name. Then the server asks too. If there is no such hint, two names for one thing still go unnoticed.
+
+`correct` has a similar guard. It refuses a new value if the quote is only the old, wrong sentence again. The smaller model did that, and later believed the quote more than the value.
 
 ## The limit on what comes back
 
