@@ -144,3 +144,15 @@ def test_a_weekday_is_a_word_to_look_for(store):
     for n in range(20):
         store.remember(f"Colleague {n}", "employer", "Tellmark", user(f"Colleague {n} works at Tellmark"))
     assert values(store.recall("Who worked on Saturdays in April?", when="any"))[0] == "Ravi"
+
+
+def test_a_thing_in_the_question_does_not_hide_what_is_stored_of_the_user(store):
+    told = "My neighbour there is Gwen, and the water is off"
+    store.remember("allotment", "water supply", "off", user(told))
+    store.remember("user", "allotment neighbour", "Gwen", user(told), since="2026-02")
+    store.remember("user", "allotment neighbour", "Stefan", user("my neighbour is now Stefan"), since="2026-05")
+    assert values(store.recall("allotment neighbour"))[0] == "Stefan"
+    # A person's name still means that person.
+    store.remember("Sara", "employer", "Acme", user("Sara is at Acme"))
+    store.remember("Tom", "manager", "Sara", user("Tom reports to Sara"))
+    assert values(store.recall("Sara")) == ["Acme"]

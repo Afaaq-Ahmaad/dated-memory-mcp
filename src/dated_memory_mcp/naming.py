@@ -77,7 +77,8 @@ def _shared(a: str, b: str) -> bool:
     return a == b or bool((set(tokens(a)) & set(tokens(b))) - GENERIC - STOP)
 
 
-def _sort(subject: str) -> str:
+def sort_of(subject: str) -> str:
+    """user, relative (my brother), named (Sara, Heron project) or thing (the choir)."""
     k = subject_key(subject)
     if k == "user":
         return "user"
@@ -89,15 +90,15 @@ def _sort(subject: str) -> str:
 def _nameless(a: str, b: str) -> bool:
     """One of the two is a thing that is only described, so that the other may be its name or another description.
     Relatives are not things: that a sister and a Callum both have an employer says nothing."""
-    sorts = {_sort(a), _sort(b)}
+    sorts = {sort_of(a), sort_of(b)}
     return "thing" in sorts and "relative" not in sorts
 
 
 def _joined(a: str, b: str, quotes: Iterable[str]) -> bool:
     """ "My brother Callum", "a beagle called Pickle", "Rosa is our pet sitter"."""
-    if {_sort(a), _sort(b)} not in ({"thing", "named"}, {"relative", "named"}):
+    if {sort_of(a), sort_of(b)} not in ({"thing", "named"}, {"relative", "named"}):
         return False
-    name, other = (a, b) if _sort(a) == "named" else (b, a)
+    name, other = (a, b) if sort_of(a) == "named" else (b, a)
     first, last = tokens(name)[:1], [w for w in subject_key(other).split() if w not in STOP and len(w) > 1][-1:]
     if not first or not last:
         return False

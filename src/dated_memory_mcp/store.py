@@ -13,7 +13,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from .dates import first, last, partial, period
-from .naming import Slot, may_be
+from .naming import Slot, may_be, sort_of
 from .timeline import OVER, Said, settle
 from .words import attribute_key, clean, concepts, key, subject_key, tokens, who
 
@@ -618,6 +618,9 @@ class Store:
         what = [(c[0], h) for c, h in asked if c[0] not in used]
         unmatched = [w for w, h in what if not h]
         theirs = {n for n, r in rows.items() if named is None or r["subject_key"] in named}
+        if used and any(sort_of(rows[n]["subject"]) == "thing" for n in theirs):
+            # "allotment neighbour" is about the allotment, and may be stored as the user's allotment neighbour.
+            theirs |= set(rows).intersection(*(h for c, h in asked if c[0] in used))
         found = self._best(rows, theirs, what)
         if not found and named:  # not said about them. Is it said of somebody else that has to do with them?
             theirs = set(rows).intersection(*(h for c, h in asked if c[0] in used)) if used else set()
@@ -653,8 +656,12 @@ class Store:
     def _hits(self, db: sqlite3.Connection, names: list[str]) -> dict[int, float]:
         match = " OR ".join('"' + n.replace('"', "") + '"' for n in names)
         found = db.execute("SELECT rowid, -bm25(search, 3, 4, 2, 1) FROM search WHERE search MATCH ?", (match,))
-        # In a small store a common word has almost no weight, or a negative one. It still counts as found.
-        return {n: max(score, 0.01) for n, score in found}
+        # In a small store a common word has almost no weight, or a negative one. It still counts as found, and
+        # for more if the fact itself has it and not only its sentence, which may be about other things as well.
+        weights = {n: max(score, 0.01) for n, score in found}
+        for (n,) in db.execute("SELECT rowid FROM search WHERE search MATCH ?", (f"{{attribute value}} : ({match})",)):
+            weights[n] += 0.05
+        return weights
 
 
 def _slot(r: sqlite3.Row) -> tuple[str, str]:
