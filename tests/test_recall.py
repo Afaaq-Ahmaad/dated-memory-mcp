@@ -35,6 +35,30 @@ def test_words_and_dates(full, query, when, expected):
     assert values(full.recall(query, when=when)) == expected
 
 
+def test_nobody_is_taken_for_somebody_else(full):
+    """Two people who share a first name or a last name, and one nobody has heard of."""
+    full.remember("Mirela Oduya", "hobby", "chess", user("Mirela Oduya plays chess"))
+    full.remember("Amara Oduya", "employer", "Hooli", user("Amara Oduya is at Hooli"))
+    full.remember("Mirela Kovac", "employer", "Stark", user("Mirela Kovac is at Stark"))
+    for question in ("Where does Mirela Oduya work?", "mirela oduya employer", "Mirela Oduya Employer"):
+        found = full.recall(question)
+        assert (found.facts, found.known) == ([], ["hobby"]), question
+    assert full.recall("Where does Amara Kovac work?").facts == []
+    assert values(full.recall("Where does Mirela work?")) == ["Stark"]
+    assert sorted(values(full.recall("Where do Amara Oduya and Sara work?"))) == ["Globex", "Hooli"]
+
+
+def test_still_there(full):
+    """The question names the old value. The answer is the new one."""
+    assert values(full.recall("Does Sara still work at Acme?")) == ["Globex"]
+
+
+def test_what_ended_is_not_replaced_by_something_near(full):
+    full.remember("Tom", "work bench", "number 4", user("Tom has work bench number 4"))
+    full.remember("Tom", "employer", "Umbrella", user("Tom left Umbrella, his employer"), until="2026-05")
+    assert full.recall("Which employer does Tom have, whose work does he do?").facts == []
+
+
 def test_never_said(full):
     found = full.recall("Where does Sara go on holiday?")
     assert (found.facts, found.unmatched) == ([], ["go", "holiday"])

@@ -6,6 +6,8 @@ always worked out from the whole set, it does not depend on the order in which t
 
   - A new value ends the older one on the day the new one starts. The start date decides, not the
     order of telling, so "before that she was at Acme, from January" lands in the past.
+  - Unless nobody said when the other one started. "She is at Acme", heard in January, says nothing
+    about November. If June brings "she has been at Globex since November", the newer word counts.
   - A statement with a stated end, or one of several at a time, ends nothing else.
   - A less trusted source ends nothing that a more trusted one said. Where the two disagree about the
     same days, the less trusted one is kept as a claim. Where they agree, it is one more source.
@@ -49,11 +51,23 @@ def _closes(c: Said) -> bool:
     return c.until is None and not c.several
 
 
-def _end(s: Said, others: Iterable[Said]) -> str | None:
-    """`others` are at least as trusted as `s`."""
+def _overruled(s: Said, others: Iterable[Said]) -> bool:
+    """Heard without a start, and later somebody said what has been true since before that day."""
+    return (
+        not s.since_said
+        and _closes(s)
+        and any(
+            _closes(o) and o.since_said and o.value != s.value and o.heard > s.heard and first(o.since) < first(s.since)
+            for o in others
+        )
+    )
+
+
+def _end(s: Said, closers: Iterable[Said]) -> str | None:
+    """`closers` are at least as trusted as `s`."""
     if s.until and s.until != OVER:
         return s.until
-    ends = [c.since for c in others if c is not s and _closes(c) and _after(c, s)]
+    ends = [c.since for c in closers if c is not s and _after(c, s)]
     if s.cap:
         ends.append(s.cap)
     if ends:
@@ -84,19 +98,22 @@ def settle(said: Iterable[Said]) -> dict[int, Placed]:
     said = list(said)
     out: dict[int, Placed] = {}
     held: list[Said] = []
+    closers: list[Said] = []
     for level in sorted({s.trust for s in said}, reverse=True):
         mine = [s for s in said if s.trust == level]
         # First against those above, so that a claim does not end anything among its equals.
         for s in mine:
-            ends = _end(s, held)
+            ends = _end(s, closers)
             met = [p for h in held if (p := _against(s, ends, h, out[h.n].ends))]
             if met:
                 out[s.n] = next((p for p in met if p.claim), met[0])
-                agreed = [h.since for h in held if h.value == s.value and _closes(h) and _after(h, s)]
+                agreed = [h.since for h in closers if h.value == s.value and _after(h, s)]
                 if out[s.n].claim and _closes(s) and agreed:  # the user came to say the same
                     out[s.n] = Placed(min(agreed, key=first), claim=True)
         kept = [s for s in mine if s.n not in out]
+        over = [s for s in kept if _overruled(s, held + kept)]
+        closers += [s for s in kept if _closes(s) and s not in over]
         for s in kept:
-            out[s.n] = Placed(_end(s, held + kept))
+            out[s.n] = Placed(s.since if s in over else _end(s, closers))
         held += kept
     return out

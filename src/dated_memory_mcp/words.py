@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Callable
 
 # The same thing under different names. Used in two places: to see that "works at" and "employer"
 # are one attribute, and to find "employer" when somebody asks where she works. Only near-synonyms
@@ -92,3 +93,36 @@ def concepts(query: str) -> list[list[str]]:
 def _near(word: str, names: list[str]) -> bool:
     """work, works, worked, working."""
     return any(word == n or (len(n) > 3 and re.fullmatch(f"{n.rstrip('e')}(?:e|s|es|ed|d|ing)?", word)) for n in names)
+
+
+def who(query: str, subjects: set[str], known: Callable[[str], bool]) -> tuple[set[str] | None, set[str]]:
+    """The stored subjects that a question names, and the words that named them.
+
+    None means that it names nobody. An empty set means that it names somebody who is not stored: "Where does
+    Tom work" must not find where Sara works, nor "Sara Byrne" what is known of Sara Kelly. Words side by side
+    are taken for one name. Capital letters tell names from other words, if the question uses them at all."""
+    said = [(m[0], m[0].casefold(), m.start(), m.end()) for m in re.finditer(r"[^\W_]+", clean(query))]
+    content = [w for w in said if w[1] not in STOP and len(w[1]) > 1]
+    capital = [w for w in content if w[0][0].isupper()]
+    telling = 0 < len(capital) < len(content)
+    parts = {w for s in subjects for w in s.split()}
+    runs: list[list[str]] = []
+    end = -9
+    for w in content:
+        named = w[1] in parts and (w in capital or not telling)
+        if named or (telling and w in capital and not known(w[1])):
+            if w[2] - end == 1:
+                runs[-1].append(w[1])
+            else:
+                runs.append([w[1]])
+            end = w[3]
+    found: set[str] = set()
+    used: set[str] = set()
+    for run in runs:
+        words = set(run)
+        fit = {s for s in subjects if words <= set(s.split())} or {s for s in subjects if set(s.split()) <= words}
+        found |= fit
+        used |= {w for s in fit for w in s.split()} & words
+    if found or runs:
+        return found, used
+    return ({"user"} if ME & {w[1] for w in said} and "user" in subjects else None), set()

@@ -35,6 +35,22 @@ def test_news_about_the_past_goes_into_the_past(store):
     assert (w.outcome, w.fact.until, [f.value for f in w.current]) == ("past", "2026-04", ["Globex"])
 
 
+def test_the_newest_word_counts_when_nobody_said_when_the_old_one_began(store, clock):
+    clock.day = "2026-01-10"
+    store.remember("Sara", "employer", "Acme", user("Sara is at Acme"))
+    clock.day = "2026-06-10"
+    w = store.remember("Sara", "employer", "Globex", user("Sara has been at Globex since November"), since="2025-11")
+    assert (w.outcome, w.fact.status, w.fact.until) == ("changed", "current", None)
+    assert [(f.value, f.since, f.until) for f in w.ended] == [("Acme", "2026-01-10", "2026-01-10")]
+    assert [f.value for f in store.recall("Sara employer", when="2026-03").facts] == ["Globex"]
+
+
+def test_but_not_on_the_same_day(store):
+    """Both in one message: "Sara is at Globex. She was at Acme from January", with the end left out."""
+    store.remember("Sara", "employer", "Globex", user())
+    assert store.remember("Sara", "employer", "Acme", user(), since="2026-01").outcome == "past"
+
+
 def test_something_over_ends_nothing(store):
     store.remember("Sara", "employer", "Acme", user(), since="2024")
     w = store.remember("Sara", "employer", "Globex", user(), since="2025-03", until="2025-05")

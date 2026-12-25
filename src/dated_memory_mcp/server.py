@@ -65,7 +65,7 @@ class RecallOut(BaseModel):
     left_out: int | None = Field(None, description="Facts that fit the question but not the token limit")
     hint: str | None = None
     unmatched_words: list[str] | None = Field(None, description="Words of the question that no stored fact contains")
-    known_attributes: list[str] | None = Field(None, description="What is stored about the subject instead")
+    known_attributes: list[str] | None = Field(None, description="Everything that is stored about the subject, by name")
 
 
 class HistoryOut(BaseModel):
@@ -163,7 +163,10 @@ def _message(w: s.Written) -> str:
 
 def _hint(found: s.Found) -> str | None:
     if found.facts:
-        return "No fitting fact contains unmatched_words, so this may answer something else." if found.unmatched else None
+        if not found.unmatched:
+            return None
+        more = " See known_attributes." if found.known else ""
+        return "No stored fact contains unmatched_words, so this may answer something else." + more
     if found.known:
         return "Nothing stored answers this. Ask with one of known_attributes, or say that you do not know."
     if found.earliest:

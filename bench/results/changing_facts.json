@@ -1,0 +1,777 @@
+{
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "statements": 1828,
+  "all": {
+    "questions": 1775,
+    "dated simple": {
+      "right": 78.6,
+      "no_answer": 6.0,
+      "wrong": 15.3
+    },
+    "notes simple": {
+      "right": 69.9,
+      "no_answer": 0.6,
+      "wrong": 29.5
+    },
+    "overwrite simple": {
+      "right": 57.5,
+      "no_answer": 7.3,
+      "wrong": 35.3
+    },
+    "dated perfect": {
+      "right": 89.0,
+      "no_answer": 0.0,
+      "wrong": 11.0
+    },
+    "notes perfect": {
+      "right": 93.6,
+      "no_answer": 0.4,
+      "wrong": 6.0
+    },
+    "overwrite perfect": {
+      "right": 65.5,
+      "no_answer": 21.5,
+      "wrong": 13.0
+    }
+  },
+  "by_kind": {
+    "now": {
+      "questions": 608,
+      "dated simple": {
+        "right": 63.3,
+        "no_answer": 17.6,
+        "wrong": 19.1
+      },
+      "notes simple": {
+        "right": 69.4,
+        "no_answer": 0.0,
+        "wrong": 30.6
+      },
+      "overwrite simple": {
+        "right": 58.4,
+        "no_answer": 17.6,
+        "wrong": 24.0
+      },
+      "dated perfect": {
+        "right": 86.3,
+        "no_answer": 0.0,
+        "wrong": 13.7
+      },
+      "notes perfect": {
+        "right": 92.9,
+        "no_answer": 0.3,
+        "wrong": 6.7
+      },
+      "overwrite perfect": {
+        "right": 80.8,
+        "no_answer": 0.0,
+        "wrong": 19.2
+      }
+    },
+    "past": {
+      "questions": 922,
+      "dated simple": {
+        "right": 83.1,
+        "no_answer": 0.0,
+        "wrong": 16.9
+      },
+      "notes simple": {
+        "right": 77.1,
+        "no_answer": 1.2,
+        "wrong": 21.7
+      },
+      "overwrite simple": {
+        "right": 56.2,
+        "no_answer": 2.4,
+        "wrong": 41.4
+      },
+      "dated perfect": {
+        "right": 87.9,
+        "no_answer": 0.0,
+        "wrong": 12.1
+      },
+      "notes perfect": {
+        "right": 92.4,
+        "no_answer": 0.5,
+        "wrong": 7.0
+      },
+      "overwrite perfect": {
+        "right": 46.3,
+        "no_answer": 41.3,
+        "wrong": 12.4
+      }
+    },
+    "never": {
+      "questions": 245,
+      "dated simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes simple": {
+        "right": 44.1,
+        "no_answer": 0.0,
+        "wrong": 55.9
+      },
+      "overwrite simple": {
+        "right": 60.0,
+        "no_answer": 0.0,
+        "wrong": 40.0
+      },
+      "dated perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      }
+    }
+  },
+  "by_story": {
+    "never changes": {
+      "questions": 90,
+      "dated simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "dated perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite perfect": {
+        "right": 86.7,
+        "no_answer": 13.3,
+        "wrong": 0.0
+      }
+    },
+    "changes, told the same day": {
+      "questions": 90,
+      "dated simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite simple": {
+        "right": 66.7,
+        "no_answer": 0.0,
+        "wrong": 33.3
+      },
+      "dated perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite perfect": {
+        "right": 66.7,
+        "no_answer": 33.3,
+        "wrong": 0.0
+      }
+    },
+    "changes every two weeks": {
+      "questions": 46,
+      "dated simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes simple": {
+        "right": 89.1,
+        "no_answer": 10.9,
+        "wrong": 0.0
+      },
+      "overwrite simple": {
+        "right": 65.2,
+        "no_answer": 0.0,
+        "wrong": 34.8
+      },
+      "dated perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes perfect": {
+        "right": 89.1,
+        "no_answer": 10.9,
+        "wrong": 0.0
+      },
+      "overwrite perfect": {
+        "right": 56.5,
+        "no_answer": 43.5,
+        "wrong": 0.0
+      }
+    },
+    "change told months later, with its date": {
+      "questions": 90,
+      "dated simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes simple": {
+        "right": 76.7,
+        "no_answer": 0.0,
+        "wrong": 23.3
+      },
+      "overwrite simple": {
+        "right": 81.1,
+        "no_answer": 0.0,
+        "wrong": 18.9
+      },
+      "dated perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite perfect": {
+        "right": 54.4,
+        "no_answer": 45.6,
+        "wrong": 0.0
+      }
+    },
+    "earlier value told afterwards": {
+      "questions": 90,
+      "dated simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes simple": {
+        "right": 16.7,
+        "no_answer": 6.7,
+        "wrong": 76.7
+      },
+      "overwrite simple": {
+        "right": 25.6,
+        "no_answer": 0.0,
+        "wrong": 74.4
+      },
+      "dated perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite perfect": {
+        "right": 0.0,
+        "no_answer": 44.4,
+        "wrong": 55.6
+      }
+    },
+    "ends with nothing after it": {
+      "questions": 90,
+      "dated simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite simple": {
+        "right": 75.6,
+        "no_answer": 24.4,
+        "wrong": 0.0
+      },
+      "dated perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite perfect": {
+        "right": 75.6,
+        "no_answer": 24.4,
+        "wrong": 0.0
+      }
+    },
+    "change announced ahead": {
+      "questions": 90,
+      "dated simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes simple": {
+        "right": 72.2,
+        "no_answer": 0.0,
+        "wrong": 27.8
+      },
+      "overwrite simple": {
+        "right": 58.9,
+        "no_answer": 0.0,
+        "wrong": 41.1
+      },
+      "dated perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite perfect": {
+        "right": 58.9,
+        "no_answer": 15.6,
+        "wrong": 25.6
+      }
+    },
+    "recorded wrongly, then corrected": {
+      "questions": 90,
+      "dated simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes simple": {
+        "right": 78.9,
+        "no_answer": 0.0,
+        "wrong": 21.1
+      },
+      "overwrite simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "dated perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite perfect": {
+        "right": 75.6,
+        "no_answer": 24.4,
+        "wrong": 0.0
+      }
+    },
+    "a web page is wrong": {
+      "questions": 90,
+      "dated simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes simple": {
+        "right": 22.2,
+        "no_answer": 0.0,
+        "wrong": 77.8
+      },
+      "overwrite simple": {
+        "right": 0.0,
+        "no_answer": 0.0,
+        "wrong": 100.0
+      },
+      "dated perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite perfect": {
+        "right": 0.0,
+        "no_answer": 26.7,
+        "wrong": 73.3
+      }
+    },
+    "several at a time": {
+      "questions": 90,
+      "dated simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite simple": {
+        "right": 72.2,
+        "no_answer": 0.0,
+        "wrong": 27.8
+      },
+      "dated perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      }
+    },
+    "attribute renamed, a known synonym": {
+      "questions": 89,
+      "dated simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite simple": {
+        "right": 66.3,
+        "no_answer": 0.0,
+        "wrong": 33.7
+      },
+      "dated perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite perfect": {
+        "right": 66.3,
+        "no_answer": 33.7,
+        "wrong": 0.0
+      }
+    },
+    "attribute renamed, an unknown name": {
+      "questions": 86,
+      "dated simple": {
+        "right": 26.7,
+        "no_answer": 0.0,
+        "wrong": 73.3
+      },
+      "notes simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite simple": {
+        "right": 26.7,
+        "no_answer": 0.0,
+        "wrong": 73.3
+      },
+      "dated perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      }
+    },
+    "several at a time, flag forgotten": {
+      "questions": 90,
+      "dated simple": {
+        "right": 14.4,
+        "no_answer": 0.0,
+        "wrong": 85.6
+      },
+      "notes simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite simple": {
+        "right": 0.0,
+        "no_answer": 0.0,
+        "wrong": 100.0
+      },
+      "dated perfect": {
+        "right": 14.4,
+        "no_answer": 0.0,
+        "wrong": 85.6
+      },
+      "notes perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite perfect": {
+        "right": 0.0,
+        "no_answer": 27.8,
+        "wrong": 72.2
+      }
+    },
+    "change told late, without its date": {
+      "questions": 90,
+      "dated simple": {
+        "right": 60.0,
+        "no_answer": 0.0,
+        "wrong": 40.0
+      },
+      "notes simple": {
+        "right": 70.0,
+        "no_answer": 0.0,
+        "wrong": 30.0
+      },
+      "overwrite simple": {
+        "right": 88.9,
+        "no_answer": 0.0,
+        "wrong": 11.1
+      },
+      "dated perfect": {
+        "right": 64.4,
+        "no_answer": 0.0,
+        "wrong": 35.6
+      },
+      "notes perfect": {
+        "right": 64.4,
+        "no_answer": 0.0,
+        "wrong": 35.6
+      },
+      "overwrite perfect": {
+        "right": 53.3,
+        "no_answer": 46.7,
+        "wrong": 0.0
+      }
+    },
+    "a web page is right": {
+      "questions": 90,
+      "dated simple": {
+        "right": 30.0,
+        "no_answer": 0.0,
+        "wrong": 70.0
+      },
+      "notes simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite simple": {
+        "right": 70.0,
+        "no_answer": 0.0,
+        "wrong": 30.0
+      },
+      "dated perfect": {
+        "right": 30.0,
+        "no_answer": 0.0,
+        "wrong": 70.0
+      },
+      "notes perfect": {
+        "right": 30.0,
+        "no_answer": 0.0,
+        "wrong": 70.0
+      },
+      "overwrite perfect": {
+        "right": 70.0,
+        "no_answer": 30.0,
+        "wrong": 0.0
+      }
+    },
+    "a new start before the old one": {
+      "questions": 90,
+      "dated simple": {
+        "right": 92.2,
+        "no_answer": 0.0,
+        "wrong": 7.8
+      },
+      "notes simple": {
+        "right": 67.8,
+        "no_answer": 0.0,
+        "wrong": 32.2
+      },
+      "overwrite simple": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "dated perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "notes perfect": {
+        "right": 100.0,
+        "no_answer": 0.0,
+        "wrong": 0.0
+      },
+      "overwrite perfect": {
+        "right": 64.4,
+        "no_answer": 35.6,
+        "wrong": 0.0
+      }
+    },
+    "asked in other words": {
+      "questions": 139,
+      "dated simple": {
+        "right": 4.3,
+        "no_answer": 77.0,
+        "wrong": 18.7
+      },
+      "notes simple": {
+        "right": 9.4,
+        "no_answer": 0.0,
+        "wrong": 90.6
+      },
+      "overwrite simple": {
+        "right": 4.3,
+        "no_answer": 77.0,
+        "wrong": 18.7
+      },
+      "dated perfect": {
+        "right": 83.5,
+        "no_answer": 0.0,
+        "wrong": 16.5
+      },
+      "notes perfect": {
+        "right": 90.6,
+        "no_answer": 1.4,
+        "wrong": 7.9
+      },
+      "overwrite perfect": {
+        "right": 80.6,
+        "no_answer": 0.0,
+        "wrong": 19.4
+      }
+    }
+  },
+  "right_by_seed": {
+    "dated simple": [
+      78.4,
+      79.2,
+      78.2,
+      78.4,
+      79.1
+    ],
+    "notes simple": [
+      69.9,
+      68.5,
+      69.4,
+      70.0,
+      71.8
+    ],
+    "overwrite simple": [
+      59.0,
+      53.5,
+      58.9,
+      59.4,
+      56.5
+    ],
+    "dated perfect": [
+      89.6,
+      89.0,
+      89.0,
+      88.2,
+      89.3
+    ],
+    "notes perfect": [
+      93.0,
+      94.1,
+      93.8,
+      93.6,
+      93.8
+    ],
+    "overwrite perfect": [
+      68.0,
+      62.8,
+      66.6,
+      65.5,
+      64.7
+    ]
+  },
+  "tokens_returned": {
+    "dated simple": {
+      "mean": 207,
+      "highest": 594
+    },
+    "notes simple": {
+      "mean": 682,
+      "highest": 700
+    },
+    "overwrite simple": {
+      "mean": 208,
+      "highest": 596
+    },
+    "dated perfect": {
+      "mean": 225,
+      "highest": 926
+    },
+    "notes perfect": {
+      "mean": 682,
+      "highest": 700
+    },
+    "overwrite perfect": {
+      "mean": 225,
+      "highest": 794
+    }
+  }
+}

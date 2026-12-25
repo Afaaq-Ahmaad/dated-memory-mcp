@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import re
 import secrets
 import sqlite3
 from collections.abc import Callable, Iterator, Sequence
@@ -14,13 +13,13 @@ from pathlib import Path
 
 from .dates import first, last, partial, period
 from .timeline import OVER, Said, settle
-from .words import ME, STOP, attribute_key, clean, concepts, key, subject_key, tokens
+from .words import attribute_key, clean, concepts, key, subject_key, tokens, who
 
 USER, ASSISTANT, OUTSIDE = 2, 1, 0
 TRUST = {"user": USER, "assistant": ASSISTANT}  # every other kind of source is outside
 TRUST_NAMES = {USER: "user", ASSISTANT: "assistant", OUTSIDE: "outside"}
 LONGEST = {"subject": 80, "attribute": 60, "value": 300, "quote": 500, "ref": 300}
-WAIT = 15  # seconds that one program waits for another to finish writing
+WAIT = 30  # seconds that one program waits for another to finish writing
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS facts (
@@ -88,7 +87,7 @@ class Written:
 class Found:
     facts: list[Fact]
     unmatched: list[str]  # words of the question that nothing stored about its subject contains
-    known: list[str]  # what is stored about the subject, when the question matched none of it
+    known: list[str]  # what is stored about the subject, when the question did not match it in full
     total: int = 0  # how many fit, also those beyond the limit
     earliest: str | None = None  # the first date on record, when the asked period lies before it
     ended: int = 0  # facts that fit the question and are over, when nothing holds now
@@ -497,34 +496,22 @@ class Store:
         days = None if when in ("now", "any") else period(when)
         with self._read() as db:
             rows = {r["n"]: r for r in db.execute("SELECT * FROM facts WHERE corrected_by IS NULL")}
-            ranked, matched, unmatched, known = self._ranked(db, rows, query, about)
+            ranked, unmatched, known = self._ranked(db, rows, query, about)
             if when == "now":
-                current = {n for n in ranked if self._status(rows[n]) == "current"}
-                values = {_value(rows[n]) for n in current}
-                # With them the claims that say something else about today: another value, or that it is over.
-                claims = {n for n in ranked if rows[n]["claim"]}
-                today = self.now().date()
-                open_ = {n for n in claims if not rows[n]["ends"] or first(rows[n]["ends"]) > today}
-                over = {n for n in claims if rows[n]["until"] and _value(rows[n]) in values}
-                here = current | open_ | over
+                here = self._now({n: rows[n] for n in ranked})
             elif days:
                 here = {n for n in ranked if _covers(rows[n], *days)}
             else:
                 here = set(ranked)
-            # Facts with all the words, if there are any. Otherwise those with the most.
-            most = max((matched[n] for n in here), default=0)
-            here = {n for n in here if matched[n] == most}
-            # A slot stays together, and a claim comes right after what it disputes.
             best: dict[tuple, float] = {}
-            for n in here:
-                slot = (rows[n]["subject_key"], rows[n]["attribute_key"])
-                best[slot] = max(best.get(slot, 0), round(ranked[n], 3))
+            for n, score in ranked.items():
+                best[_slot(rows[n])] = max(best.get(_slot(rows[n]), 0), round(score, 3))
 
             def order(n: int):
-                r = rows[n]
-                slot = (r["subject_key"], r["attribute_key"])
-                held = 0 if best[slot] else -first(r["since"]).toordinal()  # no question: the newest first
-                return -best[slot], held, slot, r["claim"], -first(r["since"]).toordinal(), -n
+                """The best attribute first. A claim comes right after what it disputes. Without a question
+                there is no best, and the newest comes first."""
+                r, day = rows[n], -first(rows[n]["since"]).toordinal()
+                return -best[_slot(r)], 0 if best[_slot(r)] else day, _slot(r), r["claim"], day, -n
 
             facts = [self._fact(db, rows[n]) for n in sorted(here, key=order)[:limit]]
         starts = [rows[n]["since"] for n in ranked if not rows[n]["claim"]]
@@ -538,57 +525,71 @@ class Store:
             ended=len(ranked) if when == "now" and not here else 0,
         )
 
-    def _ranked(self, db, rows, query, about) -> tuple[dict[int, float], dict[int, int], list[str], list[str]]:
-        only = subject_key(about) if about else None
-        if only:
-            rows = {n: r for n, r in rows.items() if r["subject_key"] == only}
-        wanted = concepts(query)
-        if ME & set(tokens(query)) and not only and any(r["subject_key"] == "user" for r in rows.values()):
-            wanted.append(["user"])
-        if not wanted:
-            return dict.fromkeys(rows, 0.0), dict.fromkeys(rows, 0), [], []
-        hits = [self._hits(db, names, rows) for names in wanted]
-        # Words that are part of a stored subject's name say who is meant. The others say what is asked.
-        names = {w for r in rows.values() for w in r["subject_key"].split()}
-        who = [] if only else [i for i, c in enumerate(wanted) if c[0] in names]
-        what = [i for i, c in enumerate(wanted) if c[0] not in names]
-        unmatched = [wanted[i][0] for i in what if not hits[i]]
-        found: dict[int, float] = {}
-        matches: dict[int, int] = {}
-        if not _stranger(query, unmatched):
-            for n, r in rows.items():
-                matches[n] = sum(n in hits[i] for i in what)
-                if (who and not any(n in hits[i] for i in who)) or (what and not matches[n]):
-                    continue
-                found[n] = sum(h.get(n, 0.0) for h in hits) * (1.0 if r["trust"] else 0.7)
-        known: dict[str, str] = {}
-        if not found and (who or only):
-            for n in sorted(rows, reverse=True):
-                if only or any(rows[n]["subject_key"].find(wanted[i][0]) >= 0 for i in who):
-                    known.setdefault(rows[n]["attribute_key"], rows[n]["attribute"])
-        return found, matches, unmatched, list(known.values())[:12]
+    def _now(self, rows: dict[int, sqlite3.Row]) -> set[int]:
+        """What holds today, with the claims that say something else about today: another value, or that it
+        is over."""
+        today = self.now().date()
+        current = {n for n, r in rows.items() if self._status(r) == "current"}
+        values = {(*_slot(rows[n]), rows[n]["value_key"]) for n in current}
+        claims = {n: r for n, r in rows.items() if r["claim"]}
+        other = {n for n, r in claims.items() if not r["ends"] or first(r["ends"]) > today}
+        over = {n for n, r in claims.items() if r["until"] and (*_slot(r), r["value_key"]) in values}
+        return current | other | over
 
-    def _hits(self, db: sqlite3.Connection, names: list[str], rows) -> dict[int, float]:
+    def _ranked(self, db, rows, query, about) -> tuple[dict[int, float], list[str], list[str]]:
+        """Facts of the attributes that fit the question best, for all times, with their scores."""
+        asked = [(c, self._hits(db, c)) for c in concepts(query)]
+        if about:
+            named: set[str] | None = {subject_key(about)}
+            used = set(tokens(about))
+        else:
+            hits = {c[0]: h for c, h in asked}
+            named, used = who(query, {r["subject_key"] for r in rows.values()}, lambda w: bool(hits.get(w)))
+        what = [(c[0], h) for c, h in asked if c[0] not in used]
+        unmatched = [w for w, h in what if not h]
+        theirs = {n for n, r in rows.items() if named is None or r["subject_key"] in named}
+        found = self._best(rows, theirs, what)
+        if not found and named:  # not said about them. Is it said of somebody else that has to do with them?
+            theirs = set(rows).intersection(*(h for c, h in asked if c[0] in used)) if used else set()
+            found = self._best(rows, theirs, what)
+        known: dict[str, str] = {}
+        if named and (unmatched or not found):
+            for n in sorted(rows, reverse=True):
+                if rows[n]["subject_key"] in named:
+                    known.setdefault(rows[n]["attribute_key"], rows[n]["attribute"])
+        return found, unmatched, list(known.values())[:12]
+
+    def _best(self, rows, among: set[int], what: list[tuple[str, dict[int, float]]]) -> dict[int, float]:
+        """All facts of the slots in which one fact has the most words of the question. Whole slots, because
+        "does she still work at Acme" is answered by where she works now."""
+        if not what:
+            return dict.fromkeys(among, 0.0)
+        words = {n: sum(n in h for _, h in what) for n in among}
+        most: dict[tuple, int] = {}
+        for n, count in words.items():
+            most[_slot(rows[n])] = max(most.get(_slot(rows[n]), 0), count)
+        top = max(most.values(), default=0)
+        if not top:
+            return {}
+        return {
+            n: sum(h.get(n, 0.0) for _, h in what) * (1.0 if rows[n]["trust"] else 0.7)
+            for n in among
+            if most[_slot(rows[n])] == top
+        }
+
+    def _hits(self, db: sqlite3.Connection, names: list[str]) -> dict[int, float]:
         match = " OR ".join('"' + n.replace('"', "") + '"' for n in names)
         found = db.execute("SELECT rowid, -bm25(search, 3, 4, 2, 1) FROM search WHERE search MATCH ?", (match,))
         # In a small store a common word has almost no weight, or a negative one. It still counts as found.
-        return {n: max(score, 0.01) for n, score in found if n in rows}
+        return {n: max(score, 0.01) for n, score in found}
 
 
-def _value(r: sqlite3.Row) -> tuple[str, str, str]:
-    return r["subject_key"], r["attribute_key"], r["value_key"]
+def _slot(r: sqlite3.Row) -> tuple[str, str]:
+    return r["subject_key"], r["attribute_key"]
 
 
 def _covers(r: sqlite3.Row, a: date, b: date) -> bool:
     return first(r["since"]) <= b and (r["ends"] is None or last(r["ends"]) >= a)
-
-
-def _stranger(query: str, unmatched: list[str]) -> bool:
-    """Does the question name somebody who is not here? "Where does Tom work" must not find where Sara
-    works. A capital letter gives a name away, unless every word has one."""
-    said = [w for w in re.findall(r"[^\W_]+", query) if w.casefold() not in STOP]
-    capital = {w.casefold() for w in said if w[0].isupper()}
-    return bool(capital & set(unmatched)) and len(capital) < len({w.casefold() for w in said})
 
 
 def _new_id() -> str:
