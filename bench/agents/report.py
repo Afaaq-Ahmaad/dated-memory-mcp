@@ -1,17 +1,20 @@
-"""Turn the cached runs of the held-out set into the two result files that the README is made from.
+"""Turn the cached runs of a set of lives into the result files that the README is made from.
 
-    uv run python bench/agents/report.py
+    uv run python bench/agents/report.py <set> <name> <start> [<start>]
 
-  bench/results/agents.json            the counts
-  bench/results/agents_answers.jsonl   every question with the answer and how it was judged
+  bench/results/<name>.json            the counts
+  bench/results/<name>_answers.jsonl   every question with the answer and how it was judged
 
 Tool calls and transcripts stay in the cache, because Claude Code puts the account's name in them.
 """
 
 import json
 import statistics
+import sys
 from collections import defaultdict
 from pathlib import Path
+
+from run import SETS, background
 
 ROOT = Path(__file__).parents[2]
 CACHE, RESULTS = ROOT / ".cache" / "agents", ROOT / "bench" / "results"
@@ -32,10 +35,10 @@ KEEP = (
 )
 
 
-def main() -> None:
+def main(lives: str, name: str, *starts: str) -> None:
     rows, told = [], defaultdict(list)
-    for start in ("small", "large"):
-        for line in (CACHE / f"test-{start}.jsonl").open():
+    for start in starts:
+        for line in (CACHE / f"{lives}-{start}.jsonl").open():
             r = json.loads(line)
             if r["kind"] == "told":
                 told[start, r["memory"], r["model"]].append(r["tokens_in"])
@@ -45,6 +48,8 @@ def main() -> None:
     for r in rows:
         groups[r["start"], r["memory"], r["model"]].append(r)
     out = []
+    seed, some = SETS[lives]
+    size = {s: round(statistics.mean(len(background(seed + i, s)[0]) for i in range(len(some)))) for s in starts}
     for (start, memory, model), some in groups.items():
         kinds, runs = defaultdict(list), defaultdict(list)
         for r in some:
@@ -53,6 +58,7 @@ def main() -> None:
         out.append(
             {
                 "start": start,
+                "statements_at_the_start": size[start],
                 "memory": memory,
                 "model": model,
                 "right": sum(r["right"] for r in some),
@@ -64,8 +70,8 @@ def main() -> None:
                 "turns_per_question": round(statistics.mean(r["turns"] for r in some), 1),
             }
         )
-    RESULTS.joinpath("agents.json").write_text(json.dumps(out, indent=1) + "\n")
-    RESULTS.joinpath("agents_answers.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    RESULTS.joinpath(f"{name}.json").write_text(json.dumps(out, indent=1) + "\n")
+    RESULTS.joinpath(f"{name}_answers.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
     for g in out:
         print(
             g["start"],
@@ -79,4 +85,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:])

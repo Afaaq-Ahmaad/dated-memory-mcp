@@ -42,6 +42,7 @@ from stories import Question, Statement, world  # noqa: E402
 CACHE = Path(os.environ.get("AGENT_CACHE", ROOT / ".cache" / "agents"))
 MEMORIES = ("dated", "notes", "overwrite")
 PEOPLE = {"small": 40, "large": 296}
+SETS: dict[str, tuple[int, list[Life]]] = {"dev": (700, DEV), "test": (900, TEST)}  # with the seed of the first
 MODELS = ("claude-sonnet-5-6", "claude-haiku-5-5")
 ASKED_ON = "2026-12-20"
 AT_ONCE = 4
@@ -333,7 +334,7 @@ async def live(caller: Caller, name: str, life: Life, seed: int, start: str, mem
 
 async def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--set", choices=("dev", "test"), required=True)
+    p.add_argument("--set", choices=tuple(SETS), required=True)
     p.add_argument("--memory", nargs="+", default=MEMORIES, choices=MEMORIES)
     p.add_argument("--model", nargs="+", default=MODELS)
     p.add_argument("--runs", type=int, default=3)
@@ -341,9 +342,8 @@ async def main() -> None:
     p.add_argument("--life", nargs="+")
     a = p.parse_args()
     caller = Caller()
-    lives: list[tuple[int, Life]] = [
-        (700 + i if a.set == "dev" else 900 + i, x) for i, x in enumerate(DEV if a.set == "dev" else TEST)
-    ]
+    seed, some = SETS[a.set]
+    lives = [(seed + i, x) for i, x in enumerate(some)]
     jobs = [
         live(caller, a.set, x, seed, a.start, memory, model, run)
         for run in range(a.runs)
