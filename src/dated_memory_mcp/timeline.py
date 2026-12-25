@@ -8,7 +8,8 @@ always worked out from the whole set, it does not depend on the order in which t
     order of telling, so "before that she was at Acme, from January" lands in the past.
   - Unless nobody said when the other one started. "She is at Acme", heard in January, says nothing
     about November. If June brings "she has been at Globex since November", the newer word counts.
-  - A statement with a stated end, or one of several at a time, ends nothing else.
+  - A statement with a stated end, or one of several at a time, ends nothing else. But a value that was told as
+    true and is over later has still ended the one before it: "she left Globex" does not bring Acme back.
   - A less trusted source ends nothing that a more trusted one said. Where the two disagree about the
     same days, the less trusted one is kept as a claim. Where they agree, it is one more source.
 """
@@ -33,6 +34,7 @@ class Said:
     several: bool
     heard: str  # the day it was recorded
     since_said: bool = True  # False: `since` is only the day it was first heard
+    was_open: bool = False  # it was once told as still true, whatever `until` says now
     cap: str | None = None  # an end that was already known when its cause was forgotten
 
 
@@ -48,13 +50,14 @@ def _after(a: Said, b: Said) -> bool:
 
 
 def _closes(c: Said) -> bool:
-    return c.until is None and not c.several
+    return (c.until is None or c.was_open) and not c.several
 
 
 def _overruled(s: Said, others: Iterable[Said]) -> bool:
     """Heard without a start, and later somebody said what has been true since before that day."""
     return (
         not s.since_said
+        and s.until is None
         and _closes(s)
         and any(
             _closes(o) and o.since_said and o.value != s.value and o.heard > s.heard and first(o.since) < first(s.since)
@@ -80,7 +83,7 @@ def _against(s: Said, s_ends: str | None, h: Said, h_ends: str | None) -> Placed
     same = s.value == h.value
     if s.several and h.several and not same:
         return None
-    claim = Placed(s.heard if s.until == OVER else s.until, claim=True)
+    claim = Placed((s.cap or s.heard) if s.until == OVER else s.until, claim=True)
     a, b = first(s.since), first(s_ends) if s_ends else FOREVER
     c, d = first(h.since), first(h_ends) if h_ends else FOREVER
     if not (a < d and c < b) and a != c:  # the day of a change belongs to the later one
@@ -108,7 +111,7 @@ def settle(said: Iterable[Said]) -> dict[int, Placed]:
             if met:
                 out[s.n] = next((p for p in met if p.claim), met[0])
                 agreed = [h.since for h in closers if h.value == s.value and _after(h, s)]
-                if out[s.n].claim and _closes(s) and agreed:  # the user came to say the same
+                if out[s.n].claim and s.until is None and _closes(s) and agreed:  # the user came to say the same
                     out[s.n] = Placed(min(agreed, key=first), claim=True)
         kept = [s for s in mine if s.n not in out]
         over = [s for s in kept if _overruled(s, held + kept)]

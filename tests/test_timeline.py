@@ -4,7 +4,8 @@ import random
 from datetime import date, timedelta
 from itertools import permutations
 
-from conftest import Clock, assistant, user, web
+import pytest
+from conftest import Clock, assistant, user, values, web
 
 from dated_memory_mcp.dates import first
 from dated_memory_mcp.store import Store
@@ -133,3 +134,30 @@ def test_at_most_one_open_value_whatever_is_written(tmp_path):
             elif rng.random() < 0.2 and (mine := [f for f in facts if f.status != "corrected"]):
                 right = rng.choice("ABCD")
                 s.correct(rng.choice(mine).id, user(f"No, it was {right}"), value=right)
+
+
+@pytest.mark.parametrize("until, ends", [("unknown", "2026-09-14"), ("2026-08", "2026-08")])
+@pytest.mark.parametrize("how", ["remember", "correct"])
+def test_when_something_is_over_the_value_before_it_does_not_come_back(store, clock, until, ends, how):
+    clock.day = "2026-01-12"
+    store.remember("Orla", "pool", "Eastpool", user("She swims at Eastpool"))
+    clock.day = "2026-03-09"
+    held = store.remember("Orla", "pool", "Riverside", user("She switched to Riverside this month"), since="2026-03").fact
+    clock.day = "2026-09-14"
+    if how == "remember":
+        store.remember("Orla", "pool", "Riverside", user("She has stopped swimming"), until=until)
+    else:
+        store.correct(held.id, user("She has stopped swimming"), until=until)
+    lived = [(f.value, f.until, f.status) for f in store.history("Orla") if f.status != "corrected"]
+    assert lived == [("Riverside", ends, "ended"), ("Eastpool", "2026-03", "ended")]
+    assert values(store.recall("Orla pool", when="2026-05")) == ["Riverside"]
+    assert "current" not in {f.status for f in store.recall("Orla pool").facts}
+    # Forgetting it does not bring the first one back either.
+    store.forget([f.id for f in store.history("Orla") if f.value == "Riverside" and f.status != "corrected"])
+    assert [(f.value, f.until) for f in store.history("Orla")] == [("Eastpool", "2026-03")]
+
+
+def test_a_time_that_was_over_when_it_was_told_ends_nothing(store):
+    store.remember("Sara", "employer", "Acme", user(), since="2020")
+    store.remember("Sara", "employer", "Globex", user(), since="2023-06", until="2023-09")
+    assert [(f.value, f.status) for f in store.history("Sara")] == [("Globex", "ended"), ("Acme", "current")]

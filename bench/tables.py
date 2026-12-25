@@ -111,15 +111,6 @@ def worst() -> str:
     return table(["% right", *(f"{MEMORIES[n.split()[0]]}, {n.split()[1]} reader" for n in names)], rows)
 
 
-def tokens() -> str:
-    r = load("tokens")
-    return (
-        f"{r['results']} results in {len(r['kinds'])} kinds of text, {r['over_the_limit']} over the limit"
-        if "results" in r
-        else json.dumps(r)[:200]
-    )
-
-
 def speed() -> str:
     r = load("speed")
     rows = [[f"{x['facts']:,}", x["recall_ms"], x["remember_ms"]] for x in r["rows"]]

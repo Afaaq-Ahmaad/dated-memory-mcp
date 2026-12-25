@@ -41,7 +41,10 @@ async def client(number: int, db: Path, end: float) -> dict:
         while time.monotonic() < end:
             i += 1
             # Everybody writes about the same people, so that they meet in the same attributes.
-            person, value = f"Person {rng.randrange(PEOPLE)}", f"v{number}x{i}"
+            person, value = (
+                f"Person {rng.randrange(PEOPLE)}",
+                f"v{number:02}x{i:05}",
+            )  # one length, so that no value is the beginning of another
             since = f"{rng.randint(2015, 2025)}-{rng.randint(1, 12):02}"
             about = {"subject": person, "attribute": rng.choice(["employer", "home city", "manager"]), "source": "user"}
             out = await call("remember", **about, value=value, since=since, quote=f"{person}: {value}")
@@ -84,7 +87,7 @@ async def main() -> None:
             "stored": len(kept),
             "lost": len(kept - stored),
             "forgotten": len(gone),
-            "forgotten_but_still_in_the_file": len({m.decode() for m in re.findall(rb"v\d+x\d+(?![\db])", raw)} & gone),
+            "forgotten_but_still_in_the_file": len({m.decode() for m in re.findall(rb"v\d\dx\d{5}", raw)} & gone),
             "attributes_with_two_open_values": db.execute(
                 "SELECT count(*) FROM (SELECT 1 FROM facts WHERE ends IS NULL AND until IS NULL AND claim = 0 AND several = 0 "
                 "AND corrected_by IS NULL GROUP BY subject_key, attribute_key HAVING count(*) > 1)"

@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS facts (
   subject TEXT NOT NULL, attribute TEXT NOT NULL, value TEXT NOT NULL,
   subject_key TEXT NOT NULL, attribute_key TEXT NOT NULL, value_key TEXT NOT NULL,
   trust INTEGER NOT NULL, several INTEGER NOT NULL,
-  since TEXT NOT NULL, since_said INTEGER NOT NULL, until TEXT, cap TEXT,
+  since TEXT NOT NULL, since_said INTEGER NOT NULL, until TEXT, was_open INTEGER NOT NULL, cap TEXT,
   ends TEXT, claim INTEGER NOT NULL DEFAULT 0, corrected_by INTEGER,
   recorded TEXT NOT NULL
 ) STRICT;
@@ -219,6 +219,7 @@ class Store:
                 several=bool(r["several"]),
                 heard=r["recorded"][:10],
                 cap=r["cap"],
+                was_open=bool(r["was_open"]),
                 since_said=bool(r["since_said"]),
             )
             for r in rows
@@ -310,12 +311,27 @@ class Store:
                     subject, attribute = next(iter(before.values()))["subject"], next(iter(before.values()))["attribute"]
                 n = db.execute(
                     "INSERT INTO facts (id, subject, attribute, value, subject_key, attribute_key, value_key, trust, "
-                    "several, since, since_said, until, claim, recorded) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?)",
-                    (_new_id(db), subject, attribute, value, s, a, v, trust, several, since, since_said, until, now),
+                    "several, since, since_said, until, was_open, claim, recorded) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)",
+                    (
+                        _new_id(db),
+                        subject,
+                        attribute,
+                        value,
+                        s,
+                        a,
+                        v,
+                        trust,
+                        several,
+                        since,
+                        since_said,
+                        until,
+                        until is None,
+                        now,
+                    ),
                 ).lastrowid
                 assert n is not None
             else:
-                self._refine(db, before[n], since if since_said else None, until)
+                self._refine(db, before[n], since if since_said else None, until, now[:10])
             self._source(db, n, source, now)
             self._index(db, n)
             n = self._settle(db, s, a, n)
@@ -355,7 +371,7 @@ class Store:
                 return r["n"]
         return None
 
-    def _refine(self, db: sqlite3.Connection, r: sqlite3.Row, since: str | None, until: str | None) -> None:
+    def _refine(self, db: sqlite3.Connection, r: sqlite3.Row, since: str | None, until: str | None, today: str) -> None:
         """The same value again, with a date that was missing or is more exact."""
         start = since if since and (not r["since_said"] or len(since) > len(r["since"])) else r["since"]
         said = int(bool(since) or r["since_said"])
@@ -363,8 +379,11 @@ class Store:
             if said:
                 raise Refused(f"It cannot end ({until}) before it began ({start}).")
             start = until  # it was only known to be true by then
+        # Over, and nobody said since when: all that is known is that it was over by today.
+        cap = r["cap"] or (today if until == OVER and r["until"] is None else None)
         db.execute(
-            "UPDATE facts SET since = ?, since_said = ?, until = ? WHERE n = ?", (start, said, until or r["until"], r["n"])
+            "UPDATE facts SET since = ?, since_said = ?, until = ?, was_open = ?, cap = ? WHERE n = ?",
+            (start, said, until or r["until"], r["was_open"] or until is None, cap, r["n"]),
         )
 
     def _others(self, db: sqlite3.Connection, s: str) -> list[str]:
@@ -435,10 +454,10 @@ class Store:
             before = {r["n"]: r["ends"] for r in self._slot(db, old["subject_key"], old["attribute_key"])}
             n = db.execute(
                 "INSERT INTO facts (id, subject, attribute, value, subject_key, attribute_key, value_key, trust, several, "
-                "since, since_said, until, cap, claim, recorded) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)",
+                "since, since_said, until, was_open, cap, claim, recorded) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)",
                 (_new_id(db), old["subject"], old["attribute"], value, old["subject_key"], old["attribute_key"],
                  key(value) or value, trust, old["several"], new_since, 1 if since else old["since_said"], new_until,
-                 old["cap"], now),
+                 old["was_open"], old["cap"], now),
             ).lastrowid  # fmt: skip
             assert n is not None
             db.execute("UPDATE facts SET corrected_by = ? WHERE n = ?", (n, old["n"]))

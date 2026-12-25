@@ -54,7 +54,7 @@ class FactOut(BaseModel):
     since: str
     since_first_heard: bool | None = Field(None, description="Nobody said when it began. It was true by then")
     until: str | None = None
-    until_inferred: bool | None = Field(None, description="Nobody said when it ended. A later value took its place")
+    until_inferred: bool | None = Field(None, description="Nobody said when it ended. It was over by then")
     source: SourceOut | None = None
     other_sources: int | None = None
 
