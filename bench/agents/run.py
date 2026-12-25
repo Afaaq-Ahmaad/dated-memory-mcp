@@ -133,13 +133,18 @@ async def prepare(memory: str, seed: int, start: str) -> Path:
     return path
 
 
+def bare(value: str) -> str:
+    """ "a red Kia" and "Red Kia" are the same answer."""
+    return re.sub(r"^(an?|the) ", "", value.lower())
+
+
 def background_asks(seed: int, start: str) -> list[Ask]:
     out = []
     said, asks = background(seed, start)
     for q in asks:
         text = q.text if q.kind == "now" else f"{q.text.rstrip('?')}? I mean back in {q.day:%B %Y}, not today."
         others = {s.value for s in said if (s.subject, s.slot) == (q.subject, q.slot)} - q.truth
-        out.append(Ask(q.kind, text, tuple(v.lower() for v in q.truth), tuple(v.lower() for v in others)))
+        out.append(Ask(q.kind, text, tuple(map(bare, q.truth)), tuple(map(bare, others))))
     return out
 
 
