@@ -14,10 +14,10 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 sys.path[:0] = [str(Path(__file__).parents[1]), str(Path(__file__).parents[2] / "src")]
-from changing_facts import OneValue
+from changing_facts import OneValue  # noqa: E402
 
-from dated_memory_mcp.server import build
-from dated_memory_mcp.store import Refused, Source, Store
+from dated_memory_mcp.server import build  # noqa: E402
+from dated_memory_mcp.store import Refused, Source, Store  # noqa: E402
 
 
 def overwrite(store: Store) -> MCPServer:
