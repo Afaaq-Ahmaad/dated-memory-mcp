@@ -310,7 +310,7 @@ class Store:
                 n = db.execute(
                     "INSERT INTO facts (id, subject, attribute, value, subject_key, attribute_key, value_key, trust, "
                     "several, since, since_said, until, claim, recorded) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?)",
-                    (_new_id(), subject, attribute, value, s, a, v, trust, several, since, since_said, until, now),
+                    (_new_id(db), subject, attribute, value, s, a, v, trust, several, since, since_said, until, now),
                 ).lastrowid
                 assert n is not None
             else:
@@ -420,7 +420,7 @@ class Store:
             n = db.execute(
                 "INSERT INTO facts (id, subject, attribute, value, subject_key, attribute_key, value_key, trust, several, "
                 "since, since_said, until, cap, claim, recorded) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)",
-                (_new_id(), old["subject"], old["attribute"], value, old["subject_key"], old["attribute_key"],
+                (_new_id(db), old["subject"], old["attribute"], value, old["subject_key"], old["attribute_key"],
                  key(value) or value, trust, old["several"], new_since, 1 if since else old["since_said"], new_until,
                  old["cap"], now),
             ).lastrowid  # fmt: skip
@@ -608,5 +608,9 @@ def _covers(r: sqlite3.Row, a: date, b: date) -> bool:
     return first(r["since"]) <= b and (r["ends"] is None or last(r["ends"]) >= a)
 
 
-def _new_id() -> str:
-    return "f" + "".join(secrets.choice("23456789abcdefghjkmnpqrstuvwxyz") for _ in range(6))
+def _new_id(db: sqlite3.Connection) -> str:
+    """Short, because a model has to copy it. Short ones clash now and then, so look first."""
+    while True:
+        new = "f" + "".join(secrets.choice("23456789abcdefghjkmnpqrstuvwxyz") for _ in range(6))
+        if not db.execute("SELECT 1 FROM facts WHERE id = ?", (new,)).fetchone():
+            return new

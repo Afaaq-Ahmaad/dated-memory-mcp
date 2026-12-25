@@ -104,3 +104,11 @@ def test_a_question_cannot_break_the_search(full):
     for odd in ('"', "Sara AND", "NEAR(a b)", "col:val*", "'; DROP TABLE facts; --", "(", "🎂", "^a"):
         full.recall(odd)
     assert values(full.recall("Sara employer")) == ["Globex"]
+
+
+def test_an_id_that_is_taken_is_not_given_twice(store, monkeypatch):
+    letters = iter("a" * 6 + "a" * 6 + "b" * 6)
+    monkeypatch.setattr("dated_memory_mcp.store.secrets.choice", lambda _: next(letters))
+    first = store.remember("Sara", "employer", "Acme", user()).fact
+    second = store.remember("Tom", "employer", "Globex", user()).fact
+    assert (first.id, second.id) == ("faaaaaa", "fbbbbbb")
