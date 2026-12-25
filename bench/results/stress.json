@@ -2,14 +2,14 @@
   "machine": "Linux server, 16 cores, shared with other work",
   "clients": 8,
   "seconds": 300,
-  "calls": 6820,
+  "calls": 7168,
   "failed_calls": 0,
-  "stored": 5021,
+  "stored": 5246,
   "lost": 0,
-  "forgotten": 256,
+  "forgotten": 281,
   "forgotten_but_still_in_the_file": 0,
   "attributes_with_two_open_values": 0,
   "file_check": "ok",
-  "call_ms_median": 81.9,
-  "call_ms_99_percent": 3780.0
+  "call_ms_median": 43.0,
+  "call_ms_99_percent": 5686.9
 }
