@@ -14,7 +14,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from run import SETS, background
+from run import SETS, background, background_asks, right
 
 ROOT = Path(__file__).parents[2]
 CACHE, RESULTS = ROOT / ".cache" / "agents", ROOT / "bench" / "results"
@@ -37,18 +37,21 @@ KEEP = (
 
 def main(lives: str, name: str, *starts: str) -> None:
     rows, told = [], defaultdict(list)
+    seed, some = SETS[lives]
+    # Judged again here, so that every set is judged by the same rules, also when its runs are older than a rule.
+    asks = {(x.name, a.text): a for i, x in enumerate(some) for s in starts for a in (*x.asks, *background_asks(seed + i, s))}
     for start in starts:
         for line in (CACHE / f"{lives}-{start}.jsonl").open():
             r = json.loads(line)
             if r["kind"] == "told":
                 told[start, r["memory"], r["model"]].append(r["tokens_in"])
             else:
+                r["right"] = right(asks[r["life"], r["text"]], r["answer"])
                 rows.append({k: r[k] for k in KEEP})
     groups = defaultdict(list)
     for r in rows:
         groups[r["start"], r["memory"], r["model"]].append(r)
     out = []
-    seed, some = SETS[lives]
     size = {s: round(statistics.mean(len(background(seed + i, s)[0]) for i in range(len(some)))) for s in starts}
     for (start, memory, model), some in groups.items():
         kinds, runs = defaultdict(list), defaultdict(list)

@@ -38,7 +38,7 @@ def table(head: list[str], rows: list[list]) -> str:
 
 
 def share(right: int, of: int) -> str:
-    return f"{100 * right / of:.0f}%"
+    return "100%" if right == of else f"{100 * right / of:.1f}%"
 
 
 def agents(name: str = "agents") -> dict[tuple, dict]:

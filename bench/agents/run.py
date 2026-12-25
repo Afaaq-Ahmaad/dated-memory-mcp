@@ -83,7 +83,9 @@ ANSWER = {
     "required": ["answer"],
     "additionalProperties": False,
 }
-NOTHING = re.compile(r"\b(unknown|don.t know|none|nobody|no one|nothing|nowhere|vacant|not|no longer|stopped|no)\b", re.I)
+NOTHING = re.compile(
+    r"\b(unknown|don.t know|don.t have|none|nobody|no one|nothing|nowhere|vacant|not|no longer|stopped|no)\b", re.I
+)
 
 
 class LimitReached(Exception):

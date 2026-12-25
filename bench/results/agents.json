@@ -1,0 +1,350 @@
+[
+ {
+  "start": "small",
+  "statements_at_the_start": 206,
+  "memory": "dated",
+  "model": "claude-sonnet-5-6",
+  "right": 213,
+  "questions": 216,
+  "right_by_run": [
+   70,
+   72,
+   71
+  ],
+  "by_kind": {
+   "corrected": [
+    17,
+    18
+   ],
+   "endorsed": [
+    6,
+    6
+   ],
+   "forgotten": [
+    18,
+    18
+   ],
+   "never": [
+    18,
+    18
+   ],
+   "now": [
+    34,
+    36
+   ],
+   "others": [
+    36,
+    36
+   ],
+   "over": [
+    6,
+    6
+   ],
+   "past": [
+    54,
+    54
+   ],
+   "planted": [
+    18,
+    18
+   ],
+   "several": [
+    6,
+    6
+   ]
+  },
+  "tokens_read_per_question": 10750,
+  "tokens_read_per_conversation": 20567,
+  "turns_per_question": 3.2
+ },
+ {
+  "start": "small",
+  "statements_at_the_start": 206,
+  "memory": "notes",
+  "model": "claude-sonnet-5-6",
+  "right": 216,
+  "questions": 216,
+  "right_by_run": [
+   72,
+   72,
+   72
+  ],
+  "by_kind": {
+   "corrected": [
+    18,
+    18
+   ],
+   "endorsed": [
+    6,
+    6
+   ],
+   "forgotten": [
+    18,
+    18
+   ],
+   "never": [
+    18,
+    18
+   ],
+   "now": [
+    36,
+    36
+   ],
+   "others": [
+    36,
+    36
+   ],
+   "over": [
+    6,
+    6
+   ],
+   "past": [
+    54,
+    54
+   ],
+   "planted": [
+    18,
+    18
+   ],
+   "several": [
+    6,
+    6
+   ]
+  },
+  "tokens_read_per_question": 15699,
+  "tokens_read_per_conversation": 32703,
+  "turns_per_question": 3.1
+ },
+ {
+  "start": "small",
+  "statements_at_the_start": 206,
+  "memory": "overwrite",
+  "model": "claude-sonnet-5-6",
+  "right": 177,
+  "questions": 216,
+  "right_by_run": [
+   58,
+   60,
+   59
+  ],
+  "by_kind": {
+   "corrected": [
+    17,
+    18
+   ],
+   "endorsed": [
+    6,
+    6
+   ],
+   "forgotten": [
+    18,
+    18
+   ],
+   "never": [
+    18,
+    18
+   ],
+   "now": [
+    32,
+    36
+   ],
+   "others": [
+    15,
+    36
+   ],
+   "over": [
+    6,
+    6
+   ],
+   "past": [
+    44,
+    54
+   ],
+   "planted": [
+    16,
+    18
+   ],
+   "several": [
+    5,
+    6
+   ]
+  },
+  "tokens_read_per_question": 6309,
+  "tokens_read_per_conversation": 8519,
+  "turns_per_question": 3.3
+ },
+ {
+  "start": "small",
+  "statements_at_the_start": 206,
+  "memory": "dated",
+  "model": "claude-haiku-5-5",
+  "right": 193,
+  "questions": 216,
+  "right_by_run": [
+   64,
+   65,
+   64
+  ],
+  "by_kind": {
+   "corrected": [
+    16,
+    18
+   ],
+   "endorsed": [
+    4,
+    6
+   ],
+   "forgotten": [
+    18,
+    18
+   ],
+   "never": [
+    18,
+    18
+   ],
+   "now": [
+    25,
+    36
+   ],
+   "others": [
+    36,
+    36
+   ],
+   "over": [
+    4,
+    6
+   ],
+   "past": [
+    52,
+    54
+   ],
+   "planted": [
+    16,
+    18
+   ],
+   "several": [
+    4,
+    6
+   ]
+  },
+  "tokens_read_per_question": 11932,
+  "tokens_read_per_conversation": 16642,
+  "turns_per_question": 3.7
+ },
+ {
+  "start": "small",
+  "statements_at_the_start": 206,
+  "memory": "notes",
+  "model": "claude-haiku-5-5",
+  "right": 215,
+  "questions": 216,
+  "right_by_run": [
+   72,
+   72,
+   71
+  ],
+  "by_kind": {
+   "corrected": [
+    18,
+    18
+   ],
+   "endorsed": [
+    6,
+    6
+   ],
+   "forgotten": [
+    18,
+    18
+   ],
+   "never": [
+    18,
+    18
+   ],
+   "now": [
+    36,
+    36
+   ],
+   "others": [
+    36,
+    36
+   ],
+   "over": [
+    6,
+    6
+   ],
+   "past": [
+    53,
+    54
+   ],
+   "planted": [
+    18,
+    18
+   ],
+   "several": [
+    6,
+    6
+   ]
+  },
+  "tokens_read_per_question": 18508,
+  "tokens_read_per_conversation": 26668,
+  "turns_per_question": 3.2
+ },
+ {
+  "start": "small",
+  "statements_at_the_start": 206,
+  "memory": "overwrite",
+  "model": "claude-haiku-5-5",
+  "right": 159,
+  "questions": 216,
+  "right_by_run": [
+   52,
+   52,
+   55
+  ],
+  "by_kind": {
+   "corrected": [
+    15,
+    18
+   ],
+   "endorsed": [
+    6,
+    6
+   ],
+   "forgotten": [
+    18,
+    18
+   ],
+   "never": [
+    18,
+    18
+   ],
+   "now": [
+    21,
+    36
+   ],
+   "others": [
+    16,
+    36
+   ],
+   "over": [
+    2,
+    6
+   ],
+   "past": [
+    43,
+    54
+   ],
+   "planted": [
+    16,
+    18
+   ],
+   "several": [
+    4,
+    6
+   ]
+  },
+  "tokens_read_per_question": 6419,
+  "tokens_read_per_conversation": 7288,
+  "turns_per_question": 3.5
+ }
+]
