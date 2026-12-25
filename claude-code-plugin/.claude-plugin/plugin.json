@@ -1,0 +1,7 @@
+{
+  "name": "dated-memory",
+  "version": "0.1.0",
+  "description": "A memory in which facts have dates and sources, a skill for using it well, and a hook that checks who said what.",
+  "author": { "name": "Afaq Ahmad" },
+  "license": "MIT"
+}

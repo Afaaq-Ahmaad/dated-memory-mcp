@@ -1,6 +1,6 @@
 """The same statements go to three memories, and the same questions are asked of each.
 
-    uv run python bench/changing_facts.py          writes bench/results/changing_facts.json
+    uv run python bench/changing_facts.py          writes bench/results/changing_facts.json (add --workers 6)
 
   dated       this server, called through the MCP client
   overwrite   the same store and the same search, but a new value replaces the old one
@@ -20,12 +20,14 @@ other two name an attribute that fits better than what they returned, their perf
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 import sqlite3
 import statistics
 import tempfile
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
@@ -38,7 +40,8 @@ from dated_memory_mcp.server import build
 from dated_memory_mcp.store import Store
 from dated_memory_mcp.words import concepts
 
-SEEDS = (1, 2, 3, 4, 5)
+SEEDS = tuple(range(1, 21))
+SIZES = {"people": (15, 60, 240), "seeds": (101, 102, 103, 104)}  # does it get worse as the memory grows?
 SEVERAL = ("allergy", "language")
 PAGE = "https://pages.example.test/people"
 
@@ -224,8 +227,8 @@ def perfect(notes: list[Statement], q: Question) -> frozenset[str]:
     return _answer(sorted(mine, key=lambda s: (starts[id(s)], s.told)))
 
 
-async def run(seed: int) -> list[dict]:
-    w = world(seed)
+async def run(seed: int, people: int | None = None) -> list[dict]:
+    w = _world(seed, people)
     rows = []
     with tempfile.TemporaryDirectory() as d:
         dated, overwrite, notes = Dated(Path(d)), Overwrite(Path(d)), Notes(Path(d))
@@ -245,6 +248,15 @@ async def run(seed: int) -> list[dict]:
     return rows
 
 
+def _world(seed: int, people: int | None):
+    return world(seed, people=people) if people else world(seed)
+
+
+def _run(job: tuple[int, int | None]) -> tuple[int, list[dict]]:
+    """One world in a process of its own."""
+    return len(_world(*job).statements), asyncio.run(run(*job))
+
+
 def table(rows: list[dict]) -> dict:
     out: dict = {"questions": len(rows)}
     for name in rows[0]["answers"]:
@@ -255,17 +267,30 @@ def table(rows: list[dict]) -> dict:
     return out
 
 
-async def main() -> None:
-    by_seed = [await run(seed) for seed in SEEDS]
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--workers", type=int, default=2)
+    jobs = [(seed, None) for seed in SEEDS] + [(seed, people) for people in SIZES["people"] for seed in SIZES["seeds"]]
+    with ProcessPoolExecutor(parser.parse_args().workers) as pool:
+        done = dict(zip(jobs, pool.map(_run, jobs), strict=True))
+    by_seed = [done[seed, None][1] for seed in SEEDS]
     rows = [r for some in by_seed for r in some]
     kinds, stories = ("now", "past", "never"), [*STORIES, "asked in other words"]
     result = {
         "seeds": SEEDS,
-        "statements": sum(len(world(s).statements) for s in SEEDS),
+        "statements": sum(done[seed, None][0] for seed in SEEDS),
         "all": table(rows),
         "by_kind": {k: table([r for r in rows if r["kind"] == k]) for k in kinds},
         "by_story": {s: table([r for r in rows if r["story"] == s and r["kind"] != "never"]) for s in stories},
         "right_by_seed": {n: [table(some)[n]["right"] for some in by_seed] for n in rows[0]["answers"]},
+        "by_size": [
+            {
+                "people": people,
+                "statements_each": round(statistics.mean(done[seed, people][0] for seed in SIZES["seeds"])),
+                **table([r for seed in SIZES["seeds"] for r in done[seed, people][1]]),
+            }
+            for people in SIZES["people"]
+        ],
         "tokens_returned": {
             k: {"mean": round(statistics.mean(r["tokens"][k] for r in rows)), "highest": max(r["tokens"][k] for r in rows)}
             for k in rows[0]["tokens"]
@@ -282,9 +307,12 @@ def show(result: dict) -> None:
     groups = {"all": result["all"], **result["by_kind"], **result["by_story"]}
     for g, t in groups.items():
         print(f"{g:42}{t['questions']:>5}" + "".join(f"{t[n]['right']:>19}" for n in names))
+    for t in result["by_size"]:
+        size = f"{t['people']} people, {t['statements_each']} statements"
+        print(f"{size:42}{t['questions']:>5}" + "".join(f"{t[n]['right']:>19}" for n in names))
     print("wrong, not just silent:", {n: result["all"][n]["wrong"] for n in names})
     print("tokens returned:", result["tokens_returned"], "\nby seed:", result["right_by_seed"])
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()
