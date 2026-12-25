@@ -105,6 +105,7 @@ class Forgotten:
     facts: int
     sources: int
     mentioned_in: list[Fact]
+    risen: list[Fact]  # claims that count now, because what they disputed is gone
 
 
 def default_path() -> Path:
@@ -476,6 +477,7 @@ class Store:
                     (r["n"], r["subject_key"], r["attribute_key"], r["value_key"]),
                 )
             slots = {(r["subject_key"], r["attribute_key"]) for r in gone.values()}
+            claims = {r["n"] for s, a in slots for r in self._slot(db, s, a) if r["claim"]}
             for s, a in slots:
                 db.execute(
                     "UPDATE facts SET cap = ends WHERE subject_key = ? AND attribute_key = ? AND claim = 0 "
@@ -491,7 +493,8 @@ class Store:
             # The search index keeps the words of deleted rows until it is written again.
             db.execute("INSERT INTO search (search) VALUES ('rebuild')")
             left = self._mentions(db, list(gone.values()), subject)
-        return Forgotten(len(gone), told, left)
+            risen = [self._fact(db, r) for s, a in slots for r in self._slot(db, s, a) if r["n"] in claims and not r["claim"]]
+        return Forgotten(len(gone), told, left, risen)
 
     def _mentions(self, db: sqlite3.Connection, gone: list[sqlite3.Row], subject: str | None) -> list[Fact]:
         """Other facts whose words still name what was forgotten: "left Acme for Globex"."""

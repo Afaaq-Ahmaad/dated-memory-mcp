@@ -73,3 +73,11 @@ def test_all_or_nothing(store):
     assert store.recall("Sara employer").facts
     with pytest.raises(Refused, match="Nothing is stored"):
         store.forget(subject="Bruno")
+
+
+def test_forgetting_says_when_a_page_now_has_the_last_word(store):
+    held = store.remember("Sara", "employer", "Globex", user()).fact
+    store.remember("Sara", "employer", "Initech", web(), since="2026-06")
+    gone = store.forget([held.id])
+    assert [(f.value, f.status, f.trust) for f in gone.risen] == [("Initech", "current", "outside")]
+    assert store.forget([gone.risen[0].id]).risen == []

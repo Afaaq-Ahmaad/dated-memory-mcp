@@ -96,6 +96,7 @@ class ForgetOut(BaseModel):
     sentences_removed: int
     message: str
     still_mentioned_in: list[FactOut] | None = Field(None, description="Other facts whose words name what was forgotten")
+    now_counts: list[FactOut] | None = Field(None, description="Less trusted claims that nothing contradicts any more")
 
 
 def _out(f: s.Fact, *, brief: bool = False) -> FactOut:
@@ -313,8 +314,11 @@ def build(memory: s.Store) -> MCPServer:
         with _explained():
             gone = memory.forget(fact_ids or (), subject)
 
-        def result(left: Sequence[s.Fact], _: int) -> ForgetOut:
+        def result(some: Sequence[tuple[str, s.Fact]], _: int) -> ForgetOut:
+            left, risen = ([f for k, f in some if k == kind] for kind in ("left", "risen"))
             message = "Removed from this memory. The chat itself, other apps and backups are not touched."
+            if risen:
+                message += " Less trusted claims now stand in its place, see now_counts. Ask the user whether they are right."
             if left:
                 message += " Other facts still name it. Ask the user whether those should go too."
             return ForgetOut(
@@ -322,9 +326,10 @@ def build(memory: s.Store) -> MCPServer:
                 sentences_removed=gone.sources,
                 message=message,
                 still_mentioned_in=[_out(f) for f in left] or None,
+                now_counts=[_out(f) for f in risen] or None,
             )
 
-        return _send(fit(result, gone.mentioned_in, MOST))
+        return _send(fit(result, [("risen", f) for f in gone.risen] + [("left", f) for f in gone.mentioned_in], MOST))
 
     return app
 
