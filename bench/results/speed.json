@@ -1,0 +1,20 @@
+{
+  "machine": "Linux server, 16 cores, shared with other work, memory file in RAM",
+  "rows": [
+    {
+      "facts": 1000,
+      "recall_ms": 12.9,
+      "remember_ms": 1.0
+    },
+    {
+      "facts": 10000,
+      "recall_ms": 130.7,
+      "remember_ms": 1.0
+    },
+    {
+      "facts": 50000,
+      "recall_ms": 724.6,
+      "remember_ms": 1.1
+    }
+  ]
+}
