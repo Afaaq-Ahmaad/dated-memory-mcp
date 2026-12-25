@@ -131,4 +131,5 @@ def test_at_most_one_open_value_whatever_is_written(tmp_path):
             if rng.random() < 0.2:
                 s.forget([rng.choice(facts).id])
             elif rng.random() < 0.2 and (mine := [f for f in facts if f.status != "corrected"]):
-                s.correct(rng.choice(mine).id, user(), value=rng.choice("ABCD"))
+                right = rng.choice("ABCD")
+                s.correct(rng.choice(mine).id, user(f"No, it was {right}"), value=right)

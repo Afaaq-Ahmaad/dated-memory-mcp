@@ -207,7 +207,7 @@ def build(memory: s.Store) -> MCPServer:
         since: Annotated[str | None, Field(description="When it became true, if that was said. " + DATE)] = None,
         until: Annotated[str | None, Field(description="Only for something that is over: when it ended, or the word unknown. " + DATE)] = None,
         several: Annotated[bool, Field(description="True if the subject can have more than one at a time, such as an allergy, a language or a child. It then stands beside the others instead of ending them")] = False,
-        is_new: Annotated[bool, Field(description="Leave it out, unless a reply asked whether this is a new name and it is")] = False,
+        is_new: Annotated[bool, Field(description="Leave it out, unless a reply asked whether this is something new and it is")] = False,
     ) -> Annotated[CallToolResult, WriteOut]:  # fmt: skip
         with _explained():
             try:
@@ -332,8 +332,8 @@ def build(memory: s.Store) -> MCPServer:
 def _ask(e: s.Unsure) -> CallToolResult:
     which = "similar_subjects" if e.subjects else "similar_attributes"
     message = (
-        f"Nothing was stored yet, because a close name exists, see {which}. If one of them means the same, call remember "
-        "again with exactly that name. If this is something else, call it again with is_new set to true."
+        f"Nothing was stored yet, because this may belong to something that is stored, see {which}. If it means the same or "
+        "changes it, call remember again with exactly that name. If it is something else, call it again with is_new set to true."
     )
     result = _send(
         WriteOut(

@@ -301,7 +301,7 @@ class Store:
             before = {r["n"]: r for r in self._slot(db, s, a)}
             others = self._others(db, s) if not before else []
             if not before and not is_new:
-                self._ask(db, subject, attribute, others)
+                self._ask(db, subject, attribute, source.quote, now[:10], others)
             n = self._same(before.values(), v, trust, since, since_said, until)
             new = n is None
             if n is None:
@@ -377,11 +377,22 @@ class Store:
             )
         ]
 
-    def _ask(self, db: sqlite3.Connection, subject: str, attribute: str, others: list[str]) -> None:
+    def _ask(self, db: sqlite3.Connection, subject: str, attribute: str, quote: str, today: str, others: list[str]) -> None:
         """The same thing under a second name is the one mistake that nothing later can repair: the old value would
-        stay current. So a close name is a question to the caller, not a new entry."""
+        stay current. So a sign of it is a question to the caller, not a new entry. The signs are a close name, and a
+        sentence with a value that is already held under another name: "Tomas took over from Priya" is about whoever
+        Priya is stored as. A value told today does not count, because one sentence can hold two facts."""
         if others:
-            if close := alike(attribute, others, proper_names=False):
+            close = alike(attribute, others, proper_names=False)
+            words = f" {key(quote)} "
+            for r in db.execute(
+                "SELECT attribute, value_key FROM facts WHERE subject_key = ? AND corrected_by IS NULL AND ends IS NULL "
+                "AND claim = 0 AND recorded < ? ORDER BY n DESC",
+                (subject_key(subject), today),
+            ):
+                if len(r["value_key"]) > 2 and f" {r['value_key']} " in words and r["attribute"] not in close:
+                    close.append(r["attribute"])
+            if close:
                 raise Unsure(attributes=close[:5])
             return
         names = [r[0] for r in db.execute("SELECT subject FROM facts GROUP BY subject_key ORDER BY max(n) DESC")]
@@ -412,6 +423,10 @@ class Store:
                     "was changed. Use remember to keep it beside the fact as a claim, or ask the user."
                 )
             value = str(self._checked("value", value) if value else old["value"])
+            told = db.execute("SELECT quote FROM sources WHERE fact = ?", (old["n"],)).fetchall()
+            if key(value) != old["value_key"] and key(source.quote) in {key(q) for (q,) in told}:
+                if f" {key(value)} " not in f" {key(source.quote)} ":
+                    raise Refused("Nothing was changed. This is the sentence that was wrong. Quote the one that corrects it.")
             new_since = partial(since) if since else old["since"]
             new_until = (OVER if until.strip().lower() == OVER else partial(until)) if until else old["until"]
             if new_until and new_until != OVER and last(new_until) < first(new_since):

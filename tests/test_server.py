@@ -64,6 +64,21 @@ def test_a_close_name_is_a_question_and_not_a_second_entry(store):
     assert len(store.history("Heron project")) == 3 and not store.history("Heron launch")
 
 
+def test_a_sentence_that_names_a_held_value_is_a_question_too(store, clock):
+    def tell(attribute, value, quote, **more):
+        args = dict(subject="Heron", attribute=attribute, value=value, quote=quote, source="user", **more)
+        return talk(store, ("remember", args))[2][0].structured_content
+
+    both = "Priya leads it, and we host it on Lunacloud"
+    assert tell("lead", "Priya", both)["outcome"] == "added"
+    assert tell("hosting", "Lunacloud", both)["outcome"] == "added"  # one sentence with two facts
+    clock.day = "2026-06-20"
+    moved = "Tomas took over from Priya"
+    assert tell("owner", "Tomas", moved)["similar_attributes"] == ["lead"]
+    assert tell("lead", "Tomas", moved)["outcome"] == "changed"
+    assert tell("former lead's holiday", "July", "Priya is away in July", is_new=True)["outcome"] == "added"
+
+
 @pytest.mark.parametrize("mode", ERAS)
 def test_both_generations_of_clients(store, mode):
     protocol, tools, results = talk(
