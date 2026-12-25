@@ -169,10 +169,6 @@ class Store:
             return "upcoming"
         return "ended" if r["ends"] and first(r["ends"]) <= today else "current"
 
-    def _holds(self, r: sqlite3.Row) -> bool:
-        status = self._status(r)
-        return status == "current" or (status == "disputed" and (not r["ends"] or first(r["ends"]) > self.now().date()))
-
     def _fact(self, db: sqlite3.Connection, r: sqlite3.Row) -> Fact:
         rows = db.execute("SELECT * FROM sources WHERE fact = ? ORDER BY n DESC", (r["n"],))
         return Fact(
@@ -503,7 +499,14 @@ class Store:
             rows = {r["n"]: r for r in db.execute("SELECT * FROM facts WHERE corrected_by IS NULL")}
             ranked, matched, unmatched, known = self._ranked(db, rows, query, about)
             if when == "now":
-                here = {n for n in ranked if self._holds(rows[n])}
+                current = {n for n in ranked if self._status(rows[n]) == "current"}
+                values = {_value(rows[n]) for n in current}
+                # With them the claims that say something else about today: another value, or that it is over.
+                claims = {n for n in ranked if rows[n]["claim"]}
+                today = self.now().date()
+                open_ = {n for n in claims if not rows[n]["ends"] or first(rows[n]["ends"]) > today}
+                over = {n for n in claims if rows[n]["until"] and _value(rows[n]) in values}
+                here = current | open_ | over
             elif days:
                 here = {n for n in ranked if _covers(rows[n], *days)}
             else:
@@ -570,6 +573,10 @@ class Store:
         found = db.execute("SELECT rowid, -bm25(search, 3, 4, 2, 1) FROM search WHERE search MATCH ?", (match,))
         # In a small store a common word has almost no weight, or a negative one. It still counts as found.
         return {n: max(score, 0.01) for n, score in found if n in rows}
+
+
+def _value(r: sqlite3.Row) -> tuple[str, str, str]:
+    return r["subject_key"], r["attribute_key"], r["value_key"]
 
 
 def _covers(r: sqlite3.Row, a: date, b: date) -> bool:
