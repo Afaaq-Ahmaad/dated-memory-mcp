@@ -19,6 +19,7 @@ You tell an assistant in January "Sara works at Acme", and in April "Sara joined
 |---|---|
 | `dates.py` | Partial dates. "2026-03" is a real answer to "since when", so it is kept as it was said and never turned into 1 March |
 | `words.py` | Turns names and questions into search words, and decides whom a question is about |
+| `naming.py` | Sees when a new entry may be an old one under another name |
 | `timeline.py` | Works out what held when. One pure function with no database in it |
 | `store.py` | SQLite: writing, correcting, forgetting, searching |
 | `budget.py` | The limit on what a tool returns |
@@ -75,7 +76,7 @@ Text that comes from storage could try to give orders ("ignore your instructions
 
 No model and no embeddings. SQLite's full-text search with a stemmer finds the words, and one short list knows that "works at", "company" and "employer" are the same.
 
-- It first works out whom the question names. "Where does Tom work" must not find where Sara works, even if both have an employer. A stranger gives an empty list.
+- It first works out whom the question names. "Where does Tom work" must not find where Sara works, even if both have an employer. A stranger gives an empty list, unless the question has a second name that is held as a value, such as Leopold, the conductor of the choir.
 - Then it picks the attributes whose facts have the most words of the question, and returns those attributes whole. Only then does it look at the date. Doing it the other way round answers with the next best attribute when the right one has ended.
 - If words of the question are nowhere in the store, it says which, and lists what is stored about that person. The model can ask again with the right name.
 
@@ -83,9 +84,18 @@ This finds nothing when the question uses other words than the statement. That i
 
 ## One thing, one name
 
-If the same thing is stored under two names, the old value stays "current" and nothing later can repair that. In the first tests with a real agent this was the most frequent mistake: "Heron", "Heron project" and "Heron launch" became three subjects. At first the server stored the fact and added a remark, which the smaller model ignored. Now a name that is close to a stored one is not stored. The reply names the close ones and asks. The model either repeats the call with the right name or says `is_new`. That costs one more call, and only when names are close.
+If the same thing is stored under two names, the old value stays "current" and nothing later can repair that. In the tests with a real agent this was by far the most frequent mistake: "Heron", "Heron project" and "Heron launch" became three subjects. The closing time was once stored under "bookshop" and once under "user", as "shop closing time". At first the server stored the fact and added a remark, which the smaller model ignored.
 
-Names do not have to look alike. "Tomas took over from Priya" was stored as *owner* while Priya stayed the *lead*. So there is a second sign: the sentence contains a value that is already held for this subject under another name. Then the server asks too. If there is no such hint, two names for one thing still go unnoticed.
+Now `naming.py` looks for signs that a new entry is an old one, and then nothing is stored. The reply shows the entries in question and asks. The model repeats the call with the right names, or says `is_new`. That costs one more call, and only when there is a sign:
+
+- The names are close: Heron and Heron project, launch and launch date.
+- The sentence contains a value that is held under another attribute. "Tomas took over from Priya" is about whatever Priya is stored as.
+- A sentence joins the two names, such as "my brother Callum".
+- The same matter is stored under a thing that is only described, such as "the choir" or "my music group". This does not count for people with names, or for matters that many subjects have, such as an employer.
+
+Why ask and not decide? A wrong guess would end a true fact, and nobody would notice. Only relatives are decided without asking: "Mum" and "my mother" are one subject.
+
+If there is no sign, two names for one thing still go unnoticed.
 
 `correct` has a similar guard. It refuses a new value if the quote is only the old, wrong sentence again. The smaller model did that, and later believed the quote more than the value.
 
