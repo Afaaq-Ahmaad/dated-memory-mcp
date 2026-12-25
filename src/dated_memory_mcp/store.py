@@ -20,6 +20,7 @@ from .words import attribute_key, clean, concepts, key, subject_key, tokens, who
 USER, ASSISTANT, OUTSIDE = 2, 1, 0
 TRUST = {"user": USER, "assistant": ASSISTANT}  # every other kind of source is outside
 TRUST_NAMES = {USER: "user", ASSISTANT: "assistant", OUTSIDE: "outside"}
+CUT = "[forgotten]"  # in place of a sentence that also held something that was forgotten
 LONGEST = {"subject": 80, "attribute": 60, "value": 300, "quote": 500, "ref": 300}
 WAIT = 30  # seconds that one program waits for another to finish writing
 
@@ -108,6 +109,7 @@ class Forgotten:
     sources: int
     mentioned_in: list[Fact]
     risen: list[Fact]  # claims that count now, because what they disputed is gone
+    cut: int  # other facts that came from the same sentence. They stay, and the sentence goes there too
 
 
 def default_path() -> Path:
@@ -498,6 +500,7 @@ class Store:
                 )
             marks = ",".join("?" * len(gone))
             told = db.execute(f"SELECT count(*) FROM sources WHERE fact IN ({marks})", tuple(gone)).fetchone()[0]
+            cut = self._cut(db, gone)
             db.execute(f"DELETE FROM facts WHERE n IN ({marks})", tuple(gone))  # its sources go with it
             db.execute(f"DELETE FROM search WHERE rowid IN ({marks})", tuple(gone))
             for s, a in slots:
@@ -506,7 +509,28 @@ class Store:
             db.execute("INSERT INTO search (search) VALUES ('rebuild')")
             left = self._mentions(db, list(gone.values()), subject)
             risen = [self._fact(db, r) for s, a in slots for r in self._slot(db, s, a) if r["n"] in claims and not r["claim"]]
-        return Forgotten(len(gone), told, left, risen)
+        return Forgotten(len(gone), told, left, risen, len(cut))
+
+    def _cut(self, db: sqlite3.Connection, gone: dict[int, sqlite3.Row]) -> set[int]:
+        """People say several things in one sentence. The other facts from it stay, without the sentence."""
+        sources = db.execute("SELECT n, fact, quote, recorded FROM sources").fetchall()
+        lost = [
+            (f" {key(q['quote'])} ", f" {gone[q['fact']]['value_key']} ", q["recorded"][:10])
+            for q in sources
+            if q["fact"] in gone
+        ]
+        cut = set()
+        for q in sources:
+            text = f" {key(q['quote'])} "
+            if q["fact"] not in gone and any(
+                text in quote or quote in text or (value in text and q["recorded"][:10] == day) for quote, value, day in lost
+            ):
+                db.execute("UPDATE sources SET quote = ? WHERE n = ?", (CUT, q["n"]))
+                cut.add(q["fact"])
+        for n in cut:
+            if not db.execute("SELECT corrected_by FROM facts WHERE n = ?", (n,)).fetchone()[0]:
+                self._index(db, n)
+        return cut
 
     def _mentions(self, db: sqlite3.Connection, gone: list[sqlite3.Row], subject: str | None) -> list[Fact]:
         """Other facts whose words still name what was forgotten: "left Acme for Globex"."""

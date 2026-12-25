@@ -50,8 +50,9 @@ def test_the_same_value_from_another_source_goes_too(store):
     assert store.forget([fact.id]).facts == 2
 
 
-def test_it_says_where_the_name_is_still_mentioned(store):
+def test_it_says_where_the_name_is_still_mentioned(store, clock):
     fact = store.remember("Sara", "employer", "Acme", user("Sara works at Acme"), since="2026-01").fact
+    clock.day = "2026-06-20"
     store.remember("Sara", "employer", "Globex", user("Sara left Acme for Globex"), since="2026-04")
     assert [f.value for f in store.forget([fact.id]).mentioned_in] == ["Globex"]
 
@@ -81,3 +82,28 @@ def test_forgetting_says_when_a_page_now_has_the_last_word(store):
     gone = store.forget([held.id])
     assert [(f.value, f.status, f.trust) for f in gone.risen] == [("Initech", "current", "outside")]
     assert store.forget([gone.risen[0].id]).risen == []
+
+
+def test_a_sentence_with_several_facts_is_removed_from_all_of_them(tmp_path, store):
+    whole = "Our neighbour is Gwen, the plot is 14, and the gate key is under the blue pot."
+    store.remember("allotment", "neighbour", "Gwen", user(whole))
+    store.remember("allotment", "plot", "14", user("the plot is 14, and the gate key is under the blue pot"))
+    store.remember("allotment", "fee", "40 euro", user("The fee is 40 euro"))
+    held = store.remember("allotment", "gate key", "under the blue pot", user(whole)).fact
+    gone = store.forget([held.id])
+    assert (gone.facts, gone.cut, gone.mentioned_in) == (1, 2, [])
+    assert {(f.value, f.sources[0].quote) for f in store.history("allotment")} == {
+        ("Gwen", "[forgotten]"),
+        ("14", "[forgotten]"),
+        ("40 euro", "The fee is 40 euro"),
+    }
+    assert store.recall("blue pot").facts == []
+    assert all(b"blue" not in p.read_bytes() for p in tmp_path.rglob("*") if p.is_file())
+
+
+def test_a_sentence_from_another_day_is_named_and_not_changed(store, clock):
+    held = store.remember("Sara", "employer", "Acme", user("Sara is at Acme")).fact
+    clock.day = "2026-06-20"
+    store.remember("Tom", "customer", "Acme since May", user("Tom sells to Acme"))
+    gone = store.forget([held.id])
+    assert gone.cut == 0 and [f.subject for f in gone.mentioned_in] == ["Tom"]

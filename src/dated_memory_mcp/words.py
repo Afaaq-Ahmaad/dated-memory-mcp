@@ -52,7 +52,7 @@ STOP = frozenset(
     tell than that the their them then there these they thing things this those to told too under up us use used using
     was we were what when where which while who whom whose why will with would you your yours user users
     january february march april may june july august september october november december
-    monday tuesday wednesday thursday friday saturday sunday today yesterday tomorrow week month year last next
+    today yesterday tomorrow week month year last next
     ago since until during""".split()
 )
 ME = frozenset(["i", "me", "my", "mine", "myself", "user", "we", "our", "us"])

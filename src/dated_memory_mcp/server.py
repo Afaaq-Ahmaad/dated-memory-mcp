@@ -323,6 +323,8 @@ def build(memory: s.Store) -> MCPServer:
         def result(some: Sequence[tuple[str, s.Fact]], _: int) -> ForgetOut:
             left, risen = ([f for k, f in some if k == kind] for kind in ("left", "risen"))
             message = "Removed from this memory. The chat itself, other apps and backups are not touched."
+            if gone.cut:
+                message += " Other facts from the same sentence were kept, without the sentence."
             if risen:
                 message += " Less trusted claims now stand in its place, see now_counts. Ask the user whether they are right."
             if left:

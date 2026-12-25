@@ -136,3 +136,11 @@ def test_when_nothing_was_held_then_it_says_what_else_is_known(store):
     store.remember("Yusuf", "job", "Blauwasser", user("Yusuf has a job at Blauwasser from February"), since="2027-02")
     found = store.recall("Yusuf job", when="2026-03")
     assert found.facts == [] and "city" in found.known
+
+
+def test_a_weekday_is_a_word_to_look_for(store):
+    store.remember("bookshop", "Saturday staff", "Ravi", user("Ravi does Saturdays"))
+    store.remember("Bela", "employer", "Tellmark", user("Bela works at Tellmark"))
+    for n in range(20):
+        store.remember(f"Colleague {n}", "employer", "Tellmark", user(f"Colleague {n} works at Tellmark"))
+    assert values(store.recall("Who worked on Saturdays in April?", when="any"))[0] == "Ravi"
