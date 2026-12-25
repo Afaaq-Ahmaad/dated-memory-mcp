@@ -50,9 +50,10 @@ def _closes(c: Said) -> bool:
 
 
 def _end(s: Said, others: Iterable[Said]) -> str | None:
+    """`others` are at least as trusted as `s`."""
     if s.until and s.until != OVER:
         return s.until
-    ends = [c.since for c in others if c is not s and _closes(c) and c.trust >= s.trust and _after(c, s)]
+    ends = [c.since for c in others if c is not s and _closes(c) and _after(c, s)]
     if s.cap:
         ends.append(s.cap)
     if ends:

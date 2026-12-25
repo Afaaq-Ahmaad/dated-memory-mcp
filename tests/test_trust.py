@@ -29,6 +29,21 @@ def test_a_page_cannot_get_round_it(store):
     assert [f.value for f in store.recall("Sara employer").facts if f.status == "current"] == ["Acme"]
 
 
+def test_disagreeing_about_the_end(store):
+    store.remember("Sara", "employer", "Acme", user(), since="2026-01")
+    assert store.remember("Sara", "employer", "Acme", web("Sara left Acme"), until="2026-05").outcome == "claim"
+    store.remember("Tom", "employer", "Acme", user(), since="2024", until="2025")
+    assert store.remember("Tom", "employer", "Acme", web("Tom, at Acme since 2024"), since="2024").outcome == "claim"
+    assert [(f.value, f.status) for f in store.recall("Sara employer").facts] == [("Acme", "current"), ("Acme", "disputed")]
+
+
+def test_an_old_page_tells_the_past(store):
+    """The user said when the new job began, so an older one from a page fits before it."""
+    store.remember("Sara", "employer", "Globex", user(), since="2026-04")
+    w = store.remember("Sara", "employer", "Acme", web(), since="2025")
+    assert (w.outcome, w.fact.until, w.fact.trust) == ("past", "2026-04", "outside")
+
+
 def test_what_the_assistant_concludes_ranks_between(store):
     store.remember("Sara", "team", "Blue", web())
     assert store.remember("Sara", "team", "Red", assistant()).fact.status == "current"

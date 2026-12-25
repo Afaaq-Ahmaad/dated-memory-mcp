@@ -462,9 +462,8 @@ class Store:
             db.execute(f"DELETE FROM search WHERE rowid IN ({marks})", tuple(gone))
             for s, a in slots:
                 self._settle(db, s, a)
-            # The search index keeps words of deleted rows until it is tidied. Write it again without them.
+            # The search index keeps the words of deleted rows until it is written again.
             db.execute("INSERT INTO search (search) VALUES ('rebuild')")
-            db.execute("INSERT INTO search (search) VALUES ('optimize')")
             left = self._mentions(db, list(gone.values()), subject)
         return Forgotten(len(gone), told, left)
 

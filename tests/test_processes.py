@@ -9,11 +9,13 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from mcp import Client, StdioServerParameters, stdio_client
 
 from dated_memory_mcp.cli import main
+from dated_memory_mcp.store import Source, Store
 
 SERVER = [sys.executable, "-m", "dated_memory_mcp"]
 
@@ -58,6 +60,23 @@ def test_two_clients_write_at_once(tmp_path):
     assert [(f["value"], f["status"]) for f in both] == [("Wayne", "current")]
 
 
+def test_many_writers_on_one_attribute(tmp_path):
+    """Each writer reads the slot and then changes it, so two of them must never read the same state."""
+    path = tmp_path / "m.db"
+    Store(path)
+
+    def write(who):
+        mine = Store(path)
+        for i in range(25):
+            mine.remember("Sara", "employer", f"{who}{i}", Source("user", "said"), since=f"{2000 + i}-{who + 1:02}")
+
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(write, range(6)))
+    facts = Store(path).history("Sara")
+    assert len(facts) == 150
+    assert [f.until for f in facts] == [None, *(f.since for f in facts[:-1])]
+
+
 def test_the_ceiling_is_a_flag(tmp_path):
     async def run():
         async with over_stdio(tmp_path / "m.db", "--max-trust", "outside") as c:
@@ -74,8 +93,6 @@ def test_only_this_computer(tmp_path, capsys):
 
 
 def test_the_file_is_private(tmp_path):
-    from dated_memory_mcp.store import Store
-
     s = Store(tmp_path / "new" / "m.db")
     assert s.path.stat().st_mode & 0o077 == 0 and s.path.parent.stat().st_mode & 0o077 == 0
 
