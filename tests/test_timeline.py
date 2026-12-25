@@ -119,6 +119,21 @@ def test_the_order_of_telling_does_not_matter(tmp_path):
         assert len(seen) == 1, said
 
 
+@pytest.mark.parametrize("until", ["unknown", "2025-11"])
+def test_the_order_does_not_matter_either_when_one_of_them_is_told_again_as_over(tmp_path, until):
+    rng = random.Random(3)
+    for case in range(15):
+        said = [(rng.choice("ABC"), f"2025-{month:02}", None) for month in rng.sample(range(1, 11), 3)]
+        said.append((*rng.choice(said)[:2], until))
+        seen = set()
+        for i, order in enumerate(permutations(said)):
+            s = Store(tmp_path / f"{case}-{i}.db", now=Clock("2026-01-15"))
+            for value, since, end in order:
+                s.remember("Sara", "employer", value, user(), since=since, until=end)
+            seen.add(tuple(frozenset(holds(s, date(2025, 1, 1) + DAY * n)) for n in range(0, 400, 9)))
+        assert len(seen) == 1, said
+
+
 def test_at_most_one_open_value_whatever_is_written(tmp_path):
     rng = random.Random(5)
     for case in range(150):

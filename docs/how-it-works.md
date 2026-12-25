@@ -31,6 +31,8 @@ A *slot* is one subject and one attribute, such as (Sara, employer). Each time s
 
 The simple way would be to close the open row when a new one arrives. That breaks as soon as things are told out of order ("before that, from January, she was at Acme") or by two programs at once. With a function of the whole set, the order of writing makes no difference. A test writes the same statements in every order and compares the results.
 
+There is one exception. When a page says the same as the user, it is not kept as a statement of its own but added to the user's fact as one more source. If the user later says that the fact had ended before the day the page gave, that day is not looked at again. Told in the other order, it would be.
+
 The rules:
 
 - A new value ends the older one on the day the new one starts. The start decides, not the order of telling.
