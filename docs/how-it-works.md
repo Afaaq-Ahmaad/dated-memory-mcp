@@ -48,6 +48,8 @@ The rules:
 - **Wrong** (`correct`): it was never true. The wrong row stays in the history, marked `corrected`, and is not found by `recall`.
 - **Forgotten** (`forget`): it must be gone. The row, its sentences, wrong versions of it and the same value from other sources are deleted.
 
+People say several things in one sentence: "My neighbour is Gwen, the plot is 14, and the gate key is under the blue pot." All three facts carry that sentence. When the key is forgotten, the other two stay and the sentence is removed from them as well. In the first version it stayed, and an agent read the hiding place from the entry about the neighbour.
+
 Forgetting needs care in SQLite, because deleted text normally stays in the file:
 
 - `secure_delete` overwrites deleted rows with zeros.
@@ -77,6 +79,7 @@ Text that comes from storage could try to give orders ("ignore your instructions
 No model and no embeddings. SQLite's full-text search with a stemmer finds the words, and one short list knows that "works at", "company" and "employer" are the same.
 
 - It first works out whom the question names. "Where does Tom work" must not find where Sara works, even if both have an employer. A stranger gives an empty list, unless the question has a second name that is held as a value, such as Leopold, the conductor of the choir.
+- A thing that is only described, such as "the allotment", does not narrow the search like a person's name. What is asked about it may be stored as the user's "allotment neighbour".
 - Then it picks the attributes whose facts have the most words of the question, and returns those attributes whole. Only then does it look at the date. Doing it the other way round answers with the next best attribute when the right one has ended.
 - If words of the question are nowhere in the store, it says which, and lists what is stored about that person. The model can ask again with the right name.
 

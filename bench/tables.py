@@ -1,4 +1,6 @@
-"""Writes the tables in the README from bench/results/. Run it after a benchmark: uv run python bench/tables.py
+"""Writes the tables in the README and in docs/measurements.md from bench/results/. Run it after a benchmark:
+
+    uv run python bench/tables.py
 
 Each table stands between <!-- name --> and <!-- /name -->. tests/test_readme.py fails when one is out of date.
 """
@@ -8,7 +10,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
-README = ROOT / "README.md"
+PAGES = (ROOT / "README.md", ROOT / "docs" / "measurements.md")
 MEMORIES = {"dated": "this server", "notes": "a notes file", "overwrite": "a store that overwrites"}
 MODELS = {"claude-sonnet-5-6": "Sonnet 5.6", "claude-haiku-5-5": "Haiku 5.5"}
 KINDS = {
@@ -39,26 +41,19 @@ def share(right: int, of: int) -> str:
     return f"{100 * right / of:.0f}%"
 
 
-def agents() -> dict[tuple, dict]:
-    return {(g["start"], g["model"], g["memory"]): g for g in load("agents")}
+def agents(name: str = "agents") -> dict[tuple, dict]:
+    return {(g["start"], g["model"], g["memory"]): g for g in load(name)}
 
 
 def headline() -> str:
     a, rows = agents(), []
-    for start, size in (("small", "200"), ("large", "1,500")):
+    for start in ("small", "large"):
         for model, name in MODELS.items():
             groups = [a[start, model, m] for m in MEMORIES]
-            rows.append([f"{name}, {size} earlier statements", *(share(g["right"], g["questions"]) for g in groups)])
-    return table(["Right answers of a real agent", *MEMORIES.values()], rows)
-
-
-def cost() -> str:
-    a, rows = agents(), []
-    for start, size in (("small", "200"), ("large", "1,500")):
-        for model, name in MODELS.items():
-            groups = [a[start, model, m] for m in MEMORIES]
-            rows.append([f"{name}, {size} earlier statements", *(f"{g['tokens_read_per_question']:,}" for g in groups)])
-    return table(["Tokens read for one question", *MEMORIES.values()], rows)
+            cells = (f"{share(g['right'], g['questions'])}, {g['tokens_read_per_question'] / 1000:.0f}k" for g in groups)
+            size = round(groups[0]["statements_at_the_start"], -2)
+            rows.append([f"{name}, about {size:,} statements", *cells])
+    return table(["Right answers, tokens read for each", *MEMORIES.values()], rows)
 
 
 def kinds() -> str:
@@ -70,6 +65,15 @@ def kinds() -> str:
             cells.append(f"{sum(r for r, _ in some)} of {sum(n for _, n in some)}")
         rows.append([name, *cells])
     return table(["Question about something that is or was", *MEMORIES.values()], rows)
+
+
+def first() -> str:
+    a = agents("agents_first")
+    rows = [
+        [name, *(share(a["small", model, m]["right"], a["small", model, m]["questions"]) for m in MEMORIES)]
+        for model, name in MODELS.items()
+    ]
+    return table([f"Right, of {a['small', next(iter(MODELS)), 'dated']['questions']} answers each", *MEMORIES.values()], rows)
 
 
 def runs() -> str:
@@ -103,12 +107,41 @@ def generated() -> str:
     return table(head, rows)
 
 
+def short() -> str:
+    r = load("changing_facts")["all"]
+    rows = [[f"{reader} reader", *(f"{r[f'{m} {reader}']['right']}%" for m in MEMORIES)] for reader in ("simple", "perfect")]
+    return table([f"Right, of {r['questions']:,} questions", *MEMORIES.values()], rows)
+
+
 def worst() -> str:
     r = load("changing_facts")
     names = ["dated simple", "dated perfect", "notes simple", "notes perfect"]
     bad = [(s, t) for s, t in r["by_story"].items() if t["dated simple"]["right"] < 65]
     rows = [[s, *(t[n]["right"] for n in names)] for s, t in sorted(bad, key=lambda x: x[1]["dated simple"]["right"])]
     return table(["% right", *(f"{MEMORIES[n.split()[0]]}, {n.split()[1]} reader" for n in names)], rows)
+
+
+def stress() -> str:
+    r = load("stress")
+    rows = [
+        ["calls", f"{r['calls']:,}"],
+        ["calls that failed", r["failed_calls"]],
+        ["values stored", f"{r['stored']:,}"],
+        ["of those, missing at the end", r["lost"]],
+        ["values forgotten", r["forgotten"]],
+        ["of those, still found in the file", r["forgotten_but_still_in_the_file"]],
+        ["attributes with two open values", r["attributes_with_two_open_values"]],
+        ["one call, median", f"{r['call_ms_median']:.0f} ms"],
+        ["one call, slowest 1 in 100", f"{r['call_ms_99_percent']:,.0f} ms or more"],
+    ]
+    return table([f"{r['clients']} clients, {r['seconds']} seconds", "Result"], rows) + f"\n\nMachine: {r['machine']}."
+
+
+def tokens() -> str:
+    r = load("tokens")
+    rows = [[k, v["bytes_per_real_token"], f"{100 * v['highest_real_over_limit']:.0f}%"] for k, v in r["by_script"].items()]
+    text = f"{r['results_checked']} results, {r['over_our_limit']} over the limit by our count and {r['real_over_limit']} by the real one."
+    return table(["Text", "Bytes for one real token", "Largest result, share of the limit"], rows) + "\n\n" + text
 
 
 def speed() -> str:
@@ -119,7 +152,7 @@ def speed() -> str:
     )
 
 
-BLOCKS = {f.__name__: f for f in (headline, cost, kinds, runs, generated, worst, speed)}
+BLOCKS = {f.__name__: f for f in (headline, kinds, short, runs, first, generated, worst, stress, tokens, speed)}
 
 
 def filled(text: str) -> str:
@@ -131,4 +164,5 @@ def filled(text: str) -> str:
 
 
 if __name__ == "__main__":
-    README.write_text(filled(README.read_text()))
+    for page in PAGES:
+        page.write_text(filled(page.read_text()))

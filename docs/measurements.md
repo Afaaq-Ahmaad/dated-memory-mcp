@@ -9,6 +9,17 @@ The tables are written by `bench/tables.py` from the files in `bench/results/`, 
 <!-- runs -->
 <!-- /runs -->
 
+### The first held-out set
+
+The table above is the second try. The first held-out set, six lives written by hand, gave this with the version of that day (small start, results in `agents_first.json`):
+
+<!-- first -->
+<!-- /first -->
+
+So a plain notes file did better than the server. Most misses had one of two causes: one thing under two names ("mother" and "mum", "bookshop" and "user"), and a search that came back empty because it also named a stranger. I changed the server for that and used the first set to try it. That showed two more weak spots, which are fixed as well: a sentence that outlived a forgotten fact, and a search for "allotment neighbour" that looked at the allotment only. So the first set can no longer show anything, and a second one was needed. To keep my knowledge of the weak spots out of it, a model that knew nothing of the server wrote it (`bench/agents/write_lives.py`), and it was committed before the change.
+
+### Size of the memory
+
 "Small" starts with about 200 statements on 40 other people, "large" with about 1,500 on 296 people. Run it yourself with a signed-in `claude`: it uses your plan and stops before the allowance is used up.
 
 ## Without a model
