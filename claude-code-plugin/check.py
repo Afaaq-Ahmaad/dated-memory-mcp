@@ -36,16 +36,14 @@ class Stand(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["content-length"])))
         if "count_tokens" in self.path:
             return self._send("application/json", json.dumps({"input_tokens": 1}).encode())
-        tools = [t["name"] for t in body.get("tools", []) if "memory" in t["name"]]
-        done = [
-            b
-            for m in body["messages"]
-            if isinstance(m["content"], list)
-            for b in m["content"]
-            if b.get("type") == "tool_result"
-        ]
+        every = [t["name"] for t in body.get("tools", [])]
+        tools = [name for name in every if "memory" in name]
+        blocks = [b for m in body["messages"] if isinstance(m["content"], list) for b in m["content"]]
+        done = [b for b in blocks if b.get("type") == "tool_result" and not b["tool_use_id"].startswith("toolu_wait")]
         block: dict = {"type": "text", "text": "Done."}
-        if tools and len(done) < len(PLAN):
+        if not tools and "WaitForMcpServers" in every and len(blocks) < 20:  # the server is still starting
+            block = {"type": "tool_use", "id": f"toolu_wait{len(blocks)}", "name": "WaitForMcpServers", "input": {}}
+        elif tools and len(done) < len(PLAN):
             name, given = PLAN[len(done)]
             full = next(t for t in tools if t.endswith("__" + name))
             block = {"type": "tool_use", "id": f"toolu_{len(done)}", "name": full, "input": given}
@@ -80,6 +78,8 @@ class Stand(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    # Builds the server once beforehand. Claude Code does not wait long for a server that is slow to start.
+    subprocess.run(["uvx", "--from", str(PLUGIN.parent), "dated-memory-mcp", "--help"], check=True, capture_output=True)
     api = ThreadingHTTPServer(("127.0.0.1", PORT), Stand)
     threading.Thread(target=api.serve_forever, daemon=True).start()
     with tempfile.TemporaryDirectory() as d:
