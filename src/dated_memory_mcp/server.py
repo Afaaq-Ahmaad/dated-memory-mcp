@@ -27,8 +27,9 @@ document said it, not the user."""
 Kind = Literal["user", "assistant", "web", "email", "document", "other"]
 QUOTE = "The sentence this comes from, word for word, as the user or the page put it. Not your own summary."
 KIND = (
-    "Who said it. user: only what the user typed themselves. assistant: your own conclusion. web, email, document, other: "
-    "anything you read, also when the user asked you to read it."
+    "Who said it. user: what the user typed themselves. If they typed that something you read is right, that counts, and the "
+    "quote is their sentence. assistant: your own conclusion. web, email, document, other: anything else that you read, also "
+    "when the user asked you to read it."
 )
 REF = "Needed for web, email, document and other: the page's address, the sender, or the file name."
 DATE = "2026-03-14, 2026-03 or 2026, as precise as it was said."
@@ -77,16 +78,17 @@ class HistoryOut(BaseModel):
 
 
 class WriteOut(BaseModel):
-    outcome: Literal["added", "changed", "confirmed", "past", "claim", "corrected"] = Field(
+    outcome: Literal["added", "changed", "confirmed", "past", "claim", "corrected", "not_stored"] = Field(
         description="changed: it ended an older value. past: it was filed in the past. claim: kept beside a more trusted "
-        "fact, which was not changed"
+        "fact, which was not changed. not_stored: see message"
     )
     message: str
-    fact: FactOut
+    fact: FactOut | None = None
     ended: list[FactOut] | None = Field(None, description="Values that this one ended")
     still_current: list[FactOut] | None = Field(None, description="Other values that hold now for this attribute")
     known_attributes: list[str] | None = Field(None, description="Other attributes stored for this subject")
-    similar_subjects: list[str] | None = None
+    similar_subjects: list[str] | None = Field(None, description="Stored names that are close to the one given")
+    similar_attributes: list[str] | None = None
 
 
 class ForgetOut(BaseModel):
@@ -151,8 +153,6 @@ def _message(w: s.Written) -> str:
             return "Corrected. The wrong version stays only in the history."
     if w.current:
         return "Stored beside the values in still_current, which also hold."
-    if w.similar_subjects:
-        return "Stored under a new name. If it is one of similar_subjects, forget this one and use that name."
     if w.other_attributes:
         return (
             "Stored as a new attribute. If one of known_attributes means the same, forget this one and use that name, or the old "
@@ -190,25 +190,39 @@ def build(memory: s.Store) -> MCPServer:
     @app.tool(
         title="Remember a fact",
         description="Store one fact with the day it began and the sentence it came from. A new value for the same subject and "
-        "attribute ends the old one and keeps it in the history. Call it once for each fact. Reuse the subject and attribute "
-        "names that recall shows. Never store passwords or keys.",
+        "attribute ends the old one and keeps it in the history. So if this may change something that is stored, recall it "
+        "first and reuse its subject and attribute names. One call for each fact. Put into value only what could be another "
+        "one day: for 'Kestrel looks after our boiler since May' the subject is user, the attribute boiler service, the value "
+        "Kestrel and since 2026-05. If something is over and nothing took its place, give the value that ended, with until. "
+        "Never store passwords or keys.",
         annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False),
     )
     def remember(
-        subject: Annotated[str, Field(description="Who or what it is about: Sara, Apollo project. For the person you talk to: user")],
+        subject: Annotated[str, Field(description="Who or what it is about, by name: Sara Lind, Apollo project. For the person you talk to: user")],
         attribute: Annotated[str, Field(description="What is said about them, as a short name: employer, home city, deadline, allergy")],
-        value: Annotated[str, Field(description="Only the value: Globex, Cork, 2026-05-01, peanuts")],
+        value: Annotated[str, Field(description="Only the value, without dates, reasons or what it was before: Globex, Cork, 2026-05-01, peanuts")],
         quote: Annotated[str, Field(description=QUOTE)],
         source: Annotated[Kind, Field(description=KIND)],
         source_ref: Annotated[str | None, Field(description=REF)] = None,
         since: Annotated[str | None, Field(description="When it became true, if that was said. " + DATE)] = None,
         until: Annotated[str | None, Field(description="Only for something that is over: when it ended, or the word unknown. " + DATE)] = None,
         several: Annotated[bool, Field(description="True if the subject can have more than one at a time, such as an allergy, a language or a child. It then stands beside the others instead of ending them")] = False,
+        is_new: Annotated[bool, Field(description="Leave it out, unless a reply asked whether this is a new name and it is")] = False,
     ) -> Annotated[CallToolResult, WriteOut]:  # fmt: skip
         with _explained():
-            w = memory.remember(
-                subject, attribute, value, s.Source(source, quote, source_ref), since=since, until=until, several=several
-            )
+            try:
+                w = memory.remember(
+                    subject,
+                    attribute,
+                    value,
+                    s.Source(source, quote, source_ref),
+                    since=since,
+                    until=until,
+                    several=several,
+                    is_new=is_new,
+                )
+            except s.Unsure as e:
+                return _ask(e)
         return _written(w)
 
     @app.tool(
@@ -315,6 +329,27 @@ def build(memory: s.Store) -> MCPServer:
     return app
 
 
+def _ask(e: s.Unsure) -> CallToolResult:
+    which = "similar_subjects" if e.subjects else "similar_attributes"
+    message = (
+        f"Nothing was stored yet, because a close name exists, see {which}. If one of them means the same, call remember "
+        "again with exactly that name. If this is something else, call it again with is_new set to true."
+    )
+    result = _send(
+        WriteOut(
+            outcome="not_stored",
+            message=message,
+            ended=None,
+            still_current=None,
+            known_attributes=None,
+            similar_subjects=e.subjects or None,
+            similar_attributes=e.attributes or None,
+        )
+    )
+    result.is_error = True
+    return result
+
+
 def _written(w: s.Written) -> CallToolResult:
     others = [("ended", f) for f in w.ended] + [("current", f) for f in w.current]
 
@@ -327,7 +362,6 @@ def _written(w: s.Written) -> CallToolResult:
             ended=ended,
             still_current=current,
             known_attributes=w.other_attributes or None,
-            similar_subjects=w.similar_subjects or None,
         )
 
     return _send(fit(result, others[:8], MOST))

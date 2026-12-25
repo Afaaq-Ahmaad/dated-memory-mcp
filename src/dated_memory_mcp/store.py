@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .dates import first, last, partial, period
 from .timeline import OVER, Said, settle
-from .words import attribute_key, clean, concepts, key, subject_key, tokens, who
+from .words import alike, attribute_key, clean, concepts, key, subject_key, tokens, who
 
 USER, ASSISTANT, OUTSIDE = 2, 1, 0
 TRUST = {"user": USER, "assistant": ASSISTANT}  # every other kind of source is outside
@@ -49,6 +49,14 @@ class Refused(ValueError):
     """Something the caller can put right. The message says how."""
 
 
+class Unsure(Exception):
+    """Nothing was stored, because a name is close to one that is stored and may mean the same."""
+
+    def __init__(self, *, subjects: Sequence[str] = (), attributes: Sequence[str] = ()):
+        super().__init__("close to a stored name")
+        self.subjects, self.attributes = list(subjects), list(attributes)
+
+
 @dataclass(frozen=True)
 class Source:
     kind: str
@@ -80,7 +88,6 @@ class Written:
     ended: list[Fact] = field(default_factory=list)
     current: list[Fact] = field(default_factory=list)
     other_attributes: list[str] = field(default_factory=list)
-    similar_subjects: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -273,7 +280,9 @@ class Store:
         since: str | None = None,
         until: str | None = None,
         several: bool = False,
+        is_new: bool = True,
     ) -> Written:
+        """With is_new=False, a name that is close to a stored one is not taken without asking: see Unsure."""
         subject, attribute, value = (
             self._checked(k, v) for k, v in (("subject", subject), ("attribute", attribute), ("value", value))
         )
@@ -290,7 +299,9 @@ class Store:
 
         with self._write() as db:
             before = {r["n"]: r for r in self._slot(db, s, a)}
-            others = self._neighbours(db, s, a) if not before else ([], [])
+            others = self._others(db, s) if not before else []
+            if not before and not is_new:
+                self._ask(db, subject, attribute, others)
             n = self._same(before.values(), v, trust, since, since_said, until)
             new = n is None
             if n is None:
@@ -323,7 +334,7 @@ class Store:
                 outcome = "past"
             else:
                 outcome = "changed" if ended else "added"
-            return Written(outcome, fact, ended, current, *others)
+            return Written(outcome, fact, ended, current, others)
 
     def _same(self, rows, value: str, trust: int, since: str, since_said: bool, until: str | None) -> int | None:
         """The row that this statement repeats, if there is one. The same value with another stated start is not
@@ -355,9 +366,9 @@ class Store:
             "UPDATE facts SET since = ?, since_said = ?, until = ? WHERE n = ?", (start, said, until or r["until"], r["n"])
         )
 
-    def _neighbours(self, db: sqlite3.Connection, s: str, a: str) -> tuple[list[str], list[str]]:
-        """What the caller may have meant: other attributes of this subject, or a longer name for it."""
-        attributes = [
+    def _others(self, db: sqlite3.Connection, s: str) -> list[str]:
+        """The attributes that are stored for this subject, latest first."""
+        return [
             r[0]
             for r in db.execute(
                 "SELECT attribute FROM facts WHERE subject_key = ? AND corrected_by IS NULL GROUP BY attribute_key "
@@ -365,12 +376,17 @@ class Store:
                 (s,),
             )
         ]
-        if attributes:
-            return attributes, []
-        mine = set(s.split())
-        names = db.execute("SELECT subject, subject_key FROM facts GROUP BY subject_key ORDER BY max(n) DESC").fetchall()
-        close = [r[0] for r in names if (them := set(r[1].split())) and (mine < them or them < mine)]
-        return [], close[:5]
+
+    def _ask(self, db: sqlite3.Connection, subject: str, attribute: str, others: list[str]) -> None:
+        """The same thing under a second name is the one mistake that nothing later can repair: the old value would
+        stay current. So a close name is a question to the caller, not a new entry."""
+        if others:
+            if close := alike(attribute, others, proper_names=False):
+                raise Unsure(attributes=close[:5])
+            return
+        names = [r[0] for r in db.execute("SELECT subject FROM facts GROUP BY subject_key ORDER BY max(n) DESC")]
+        if close := alike(subject, names, proper_names=True):
+            raise Unsure(subjects=close[:5])
 
     def correct(
         self,
@@ -487,7 +503,7 @@ class Store:
 
     def attributes(self, subject: str) -> list[str]:
         with self._read() as db:
-            return self._neighbours(db, subject_key(subject), "")[0]
+            return self._others(db, subject_key(subject))
 
     def recall(self, query: str = "", *, about: str | None = None, when: str = "now", limit: int = 50) -> Found:
         """Facts that answer the question for that time, best first. Nothing, rather than something about

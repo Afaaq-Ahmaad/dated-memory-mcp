@@ -75,6 +75,26 @@ def tokens(text: str) -> list[str]:
     return re.findall(r"[^\W_]+", clean(text).casefold())
 
 
+def alike(name: str, names: list[str], *, proper_names: bool) -> list[str]:
+    """The stored names that may be the same thing as this new one: Heron and Heron project, Sara and Sara Lind,
+    swimming and swimming venue. Not Sara Khan and Sara Lind. In a proper name with capital letters the other
+    words only describe it, so Heron project and Heron launch are alike too."""
+
+    def parts(text: str) -> tuple[frozenset[str], frozenset[str]]:
+        found = [w for w in re.findall(r"[^\W_]+", clean(text)) if w.casefold() not in STOP | ME | {"s"}]
+        every = frozenset(w.casefold() for w in found)
+        proper = frozenset(w.casefold() for w in found if proper_names and (w[0].isupper() or w[0].isdigit()))
+        return every, proper or every
+
+    mine, my_name = parts(name)
+    out = []
+    for other in names:
+        its, its_name = parts(other)
+        if mine and its and (mine <= its or its <= mine or my_name == its_name):
+            out.append(other)
+    return out
+
+
 def concepts(query: str) -> list[list[str]]:
     """The words of a question that carry meaning, each with the other names it goes by."""
     out: list[list[str]] = []

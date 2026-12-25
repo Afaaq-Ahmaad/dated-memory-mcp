@@ -42,6 +42,28 @@ def say(value, source="user", **more):
     )
 
 
+def test_a_close_name_is_a_question_and_not_a_second_entry(store):
+    def lead(subject, attribute, value, **more):
+        return ("remember", dict(subject=subject, attribute=attribute, value=value, quote="so", source="user", **more))
+
+    _, _, r = talk(
+        store,
+        lead("Heron project", "launch date", "2026-05-15"),
+        lead("Heron launch", "launch date", "2026-09-30"),
+        lead("Heron project", "launch", "2026-09-30"),
+        lead("Heron project", "launch date", "2026-09-30"),
+        lead("Heron", "species", "grey heron", is_new=True),
+        lead("Heron project", "lead", "Priya"),
+    )
+    asked = r[1].structured_content
+    assert r[1].is_error and asked["outcome"] == "not_stored" and "fact" not in asked
+    assert asked["similar_subjects"] == ["Heron project"] and "Heron" not in asked["message"]
+    assert r[2].is_error and r[2].structured_content["similar_attributes"] == ["launch date"]
+    assert r[3].structured_content["outcome"] == "changed"
+    assert not r[4].is_error and not r[5].is_error
+    assert len(store.history("Heron project")) == 3 and not store.history("Heron launch")
+
+
 @pytest.mark.parametrize("mode", ERAS)
 def test_both_generations_of_clients(store, mode):
     protocol, tools, results = talk(

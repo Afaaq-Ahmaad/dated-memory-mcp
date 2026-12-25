@@ -77,8 +77,8 @@ DEV = (
             ),
         ),
         (
-            Ask("now", "Which day does our cleaner come?", ("thursday",), ("tuesday",)),
-            Ask("past", "Which day did our cleaner come in April?", ("tuesday",), ("thursday",)),
+            Ask("now", "On which weekday does our cleaner come?", ("thursday",), ("tuesday",)),
+            Ask("past", "On which weekday did our cleaner come in April?", ("tuesday",), ("thursday",)),
             Ask("several", "What am I allergic to?", ("cashew", "penicillin")),
             Ask("over", "Where does Orla go swimming these days?", (), ("eastpool", "riverside")),
             Ask("past", "Where did Orla swim in February?", ("eastpool",), ("riverside",)),

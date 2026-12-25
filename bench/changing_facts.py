@@ -89,6 +89,10 @@ class Dated:
             }
             call = ("remember", {k: v for k, v in args.items() if v is not None} | said)
         r = await self.client.call_tool(*call)
+        if r.is_error and (r.structured_content or {}).get("outcome") == "not_stored":
+            # The server asks whether a close name means the same. A script cannot judge that, so it says no,
+            # which is what a careless client would do and never helps the server.
+            r = await self.client.call_tool("remember", {**call[1], "is_new": True})
         assert not r.is_error, r.content[0].text
 
     async def ask(self, q: Question) -> Reply:
@@ -126,7 +130,7 @@ class Dated:
 class OneValue(Store):
     """The same store, except that a new value removes what was there."""
 
-    def remember(self, subject, attribute, value, source, *, since=None, until=None, several=False):
+    def remember(self, subject, attribute, value, source, *, since=None, until=None, several=False, is_new=True):
         if not several:
             for f in self.history(subject, attribute):
                 with self._write() as db:
