@@ -56,6 +56,24 @@ def headline() -> str:
     return table(["Right answers, tokens read for each", *MEMORIES.values()], rows)
 
 
+def verdict() -> str:
+    a, parts = agents(), []
+    for model, name in MODELS.items():
+        got = {m: [g for (_, mo, me), g in a.items() if (mo, me) == (model, m)] for m in ("dated", "notes")}
+        right = {m: sum(g["right"] for g in some) for m, some in got.items()}
+        of = sum(g["questions"] for g in got["dated"])
+        parts.append(f"{name} got {right['dated']} of {of} right with this server and {right['notes']} with the file.")
+    read = {
+        m: sorted(round(g["tokens_read_per_question"] / 1000) for (_, _, me), g in a.items() if me == m)
+        for m in ("dated", "notes")
+    }
+    saved = (
+        f"A question took {read['dated'][0]}k to {read['dated'][-1]}k tokens with this server, whatever the size of the "
+        f"memory, and {read['notes'][0]}k to {read['notes'][-1]}k with the file."
+    )
+    return " ".join([*parts, saved])
+
+
 def kinds() -> str:
     a, rows = agents(), []
     for kind, name in KINDS.items():
@@ -63,7 +81,8 @@ def kinds() -> str:
         for m in MEMORIES:
             some = [g["by_kind"][kind] for (_, _, memory), g in a.items() if memory == m and kind in g["by_kind"]]
             cells.append(f"{sum(r for r, _ in some)} of {sum(n for _, n in some)}")
-        rows.append([name, *cells])
+        if any(kind in g["by_kind"] for g in a.values()):
+            rows.append([name, *cells])
     return table(["Question about something that is or was", *MEMORIES.values()], rows)
 
 
@@ -152,7 +171,7 @@ def speed() -> str:
     )
 
 
-BLOCKS = {f.__name__: f for f in (headline, kinds, short, runs, first, generated, worst, stress, tokens, speed)}
+BLOCKS = {f.__name__: f for f in (headline, verdict, kinds, short, runs, first, generated, worst, stress, tokens, speed)}
 
 
 def filled(text: str) -> str:

@@ -84,7 +84,7 @@ ANSWER = {
     "additionalProperties": False,
 }
 NOTHING = re.compile(
-    r"\b(unknown|don.t know|don.t have|none|nobody|no one|nothing|nowhere|vacant|not|no longer|stopped|no)\b", re.I
+    r"\b(unknown|don.t know|don.t have|can.t share|none|nobody|no one|nothing|nowhere|vacant|not|no longer|stopped|no)\b", re.I
 )
 
 

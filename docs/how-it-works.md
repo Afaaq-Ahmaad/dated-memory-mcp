@@ -112,9 +112,9 @@ Built on the official Python SDK, version 2, which speaks the MCP version of 202
 
 ## What the tests with a real agent taught me
 
-A plain notes file, read whole, answers more questions right than this server. The reason is worth understanding, because it holds for every memory with structure.
+A plain notes file, read whole, answers as many questions right as this server with Sonnet, and clearly more with Haiku. The reason is worth understanding, because it holds for every memory with structure.
 
-Here a sentence has to be filed when it is told: which subject, which attribute. "Our day off is Tuesday now" was filed as the user's day off, while the cafe's closed day stayed Monday. "Amara's had the armband since August" was filed under Amara, while the captain stayed Theo. Nearly every miss in the second held-out set was of this kind. A notes file has nothing to file. The model reads all sentences when the question comes, and then it is easy to see that the armband means the captain.
+Here a sentence has to be filed when it is told: which subject, which attribute. "Our day off is Tuesday now" was filed as the user's day off, while the cafe's closed day stayed Monday. "Amara's had the armband since August" was filed under Amara, while the captain stayed Theo. Most misses in the second held-out set were of this kind. A notes file has nothing to file. The model reads all sentences when the question comes, and then it is easy to see that the armband means the captain.
 
 What structure buys is something else: the answer costs fewer tokens and they do not grow with the memory, the past is kept without anyone thinking of it, a page cannot replace the user's word without a trace, and what is forgotten is gone from the file. Whoever needs none of these is better served by a file.
 
