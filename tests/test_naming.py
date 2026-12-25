@@ -40,19 +40,19 @@ STORED = [
     ],
 )
 def test_asks_only_when_it_may_be_the_same(subject, attribute, quote, asks):
-    assert sorted(x.subject for x in may_be(subject, attribute, quote, STORED)) == sorted(asks)
+    assert sorted(x.subject for x in may_be(subject, attribute, "Zed", quote, STORED)) == sorted(asks)
 
 
 def test_a_matter_that_many_have_says_nothing():
     many = [Slot(f"team {x}", "meeting room", "Oak") for x in "abcd"]
-    assert may_be("user's group", "meeting room", "we meet in Elm", many) == []
-    assert len(may_be("user's group", "meeting room", "we meet in Elm", many[:3])) == 3
+    assert may_be("user's group", "meeting room", "Elm", "we meet in Elm", many) == []
+    assert len(may_be("user's group", "meeting room", "Elm", "we meet in Elm", many[:3])) == 3
 
 
 def test_two_facts_of_one_day_are_not_taken_for_one():
     told = [Slot("choir", "rehearsal venue", "St Finn's Hall", today=True)]
-    assert may_be("choir", "rehearsal day", "at St Finn's Hall on Mondays", told) == []
-    assert may_be("choir", "rehearsal day", "on Mondays", [Slot("choir", "rehearsal venue", "St Finn's Hall")]) != []
+    assert may_be("choir", "rehearsal day", "Mondays", "at St Finn's Hall on Mondays", told) == []
+    assert may_be("choir", "rehearsal day", "Mondays", "on Mondays", [Slot("choir", "rehearsal venue", "St Finn's Hall")]) != []
 
 
 def test_a_relative_is_one_person_whatever_they_are_called():
@@ -60,3 +60,15 @@ def test_a_relative_is_one_person_whatever_they_are_called():
     assert {subject_key(n) for n in names} == {"user s mother"}
     assert subject_key("Sara's mother") == "sara s mother"
     assert subject_key("Heron project") == "heron project"
+
+
+def test_a_new_thing_with_a_word_or_a_value_that_is_held_elsewhere():
+    stored = [
+        Slot("bookshop", "Saturday cover", "Ravi"),
+        Slot("kitchen renovation", "builder", "Dunmore & Sons"),
+        Slot("Tom", "employer", "Dunmore"),
+    ]
+    assert [x.value for x in may_be("Saturday shift", "covered by", "Lotte", "Lotte has the Saturdays", stored)] == ["Ravi"]
+    assert [x.attribute for x in may_be("joinery work", "contractor", "Dunmore", "We let Dunmore go", stored)] == ["builder"]
+    assert may_be("garden", "size", "40 metres", "the garden is 40 metres", stored) == []
+    assert may_be("Ines", "employer", "Dunmore", "Ines is at Dunmore", stored) == []

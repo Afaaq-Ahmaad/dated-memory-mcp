@@ -962,7 +962,7 @@
   ],
   "tokens_returned": {
     "dated simple": {
-      "mean": 205,
+      "mean": 210,
       "highest": 598
     },
     "notes simple": {
@@ -974,7 +974,7 @@
       "highest": 599
     },
     "dated perfect": {
-      "mean": 221,
+      "mean": 240,
       "highest": 926
     },
     "notes perfect": {

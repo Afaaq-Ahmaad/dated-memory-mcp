@@ -8,7 +8,8 @@ Guessing would be worse, because a wrong guess ends a true fact. So each sign le
                         ("Tomas took over from Priya")
   another subject       a close subject name (Heron, Heron project), a sentence that joins the two ("my brother
                         Callum"), or the same matter under something that has no name of its own: the closing time of
-                        the bookshop, and the shop closing time of the user
+                        the bookshop, and the shop closing time of the user. For a new thing that is only described
+                        also a shared word or value: "Saturday shift", and the Saturday cover of the bookshop
 
 Two people with names of their own are never taken for one, however alike the facts about them are.
 """
@@ -26,6 +27,7 @@ GENERIC = frozenset(
     """date day time name number status state type kind place place location details info information note notes new
     old current main own first second start end list plan plans person people""".split()
 )
+_NOT_A_NAME = re.compile(r"^(?:The|My|Our|User\W?s?)\b|\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)days?\b")
 FEW = 3  # a matter that more subjects than this have, such as an employer, says nothing
 
 
@@ -40,7 +42,7 @@ class Slot:
     today: bool = False  # told today. One sentence can hold two facts, so the weaker signs do not count
 
 
-def may_be(subject: str, attribute: str, quote: str, slots: Iterable[Slot]) -> list[Slot]:
+def may_be(subject: str, attribute: str, value: str, quote: str, slots: Iterable[Slot]) -> list[Slot]:
     slots = list(slots)
     s = subject_key(subject)
     mine = [x for x in slots if subject_key(x.subject) == s]
@@ -56,6 +58,11 @@ def may_be(subject: str, attribute: str, quote: str, slots: Iterable[Slot]) -> l
                 {subject_key(x.subject): x for x in reversed(theirs)}.values()
             )
     same = [x for x in others if not x.today and _shared(attribute, x.attribute) and _nameless(subject, x.subject)]
+    if not mine and not same and sort_of(subject) == "thing":
+        # A new thing, "Saturday shift", where the shop has a "Saturday cover". Or the same company does "the joinery"
+        # that is stored as the builder of the kitchen.
+        things = [x for x in others if not x.today and sort_of(x.subject) in ("thing", "user")]
+        same = [x for x in things if _shared(subject, x.attribute) or _same_value(value, x.value)]
     return same if len(same) <= FEW else []
 
 
@@ -77,6 +84,11 @@ def _shared(a: str, b: str) -> bool:
     return a == b or bool((set(tokens(a)) & set(tokens(b))) - GENERIC - STOP)
 
 
+def _same_value(a: str, b: str) -> bool:
+    mine, its = (frozenset(w for w in tokens(v) if len(w) > 3 and w.isalpha() and w not in GENERIC | STOP) for v in (a, b))
+    return bool(mine and its) and (mine <= its or its <= mine)
+
+
 def sort_of(subject: str) -> str:
     """user, relative (my brother), named (Sara, Heron project) or thing (the choir)."""
     k = subject_key(subject)
@@ -84,7 +96,7 @@ def sort_of(subject: str) -> str:
         return "user"
     if set(k.split()) & set(KIN.values()):
         return "relative"
-    return "named" if re.search(r"\b[A-Z0-9]", re.sub(r"^(?:The|My|Our|User\W?s?)\b", "", subject)) else "thing"
+    return "named" if re.search(r"\b[A-Z0-9]", _NOT_A_NAME.sub("", subject)) else "thing"
 
 
 def _nameless(a: str, b: str) -> bool:

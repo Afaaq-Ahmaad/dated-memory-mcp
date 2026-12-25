@@ -307,7 +307,7 @@ class Store:
             before = {r["n"]: r for r in self._slot(db, s, a)}
             others = self._others(db, s) if not before else []
             if not before and not is_new:
-                self._ask(db, subject, attribute, source.quote, now[:10])
+                self._ask(db, subject, attribute, value, source.quote, now[:10])
             n = self._same(before.values(), v, trust, since, since_said, until)
             new = n is None
             if n is None:
@@ -401,7 +401,7 @@ class Store:
             )
         ]
 
-    def _ask(self, db: sqlite3.Connection, subject: str, attribute: str, quote: str, today: str) -> None:
+    def _ask(self, db: sqlite3.Connection, subject: str, attribute: str, value: str, quote: str, today: str) -> None:
         """See naming.py. Of each attribute, what holds now, or else what was told last."""
         slots: dict[tuple[str, str], Slot] = {}
         told = db.execute(
@@ -411,7 +411,7 @@ class Store:
         for r in told:
             slot = Slot(r["subject"], r["attribute"], r["value"], tuple(json.loads(r["quotes"])), r["recorded"][:10] >= today)
             slots.setdefault(_slot(r), slot)
-        if similar := may_be(subject, attribute, quote, slots.values()):
+        if similar := may_be(subject, attribute, value, quote, slots.values()):
             raise Unsure(similar[:5])
 
     def correct(
