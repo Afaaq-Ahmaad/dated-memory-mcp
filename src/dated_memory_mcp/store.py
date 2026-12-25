@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import secrets
 import sqlite3
@@ -12,8 +13,9 @@ from datetime import date, datetime
 from pathlib import Path
 
 from .dates import first, last, partial, period
+from .naming import Slot, may_be
 from .timeline import OVER, Said, settle
-from .words import alike, attribute_key, clean, concepts, key, subject_key, tokens, who
+from .words import attribute_key, clean, concepts, key, subject_key, tokens, who
 
 USER, ASSISTANT, OUTSIDE = 2, 1, 0
 TRUST = {"user": USER, "assistant": ASSISTANT}  # every other kind of source is outside
@@ -50,11 +52,11 @@ class Refused(ValueError):
 
 
 class Unsure(Exception):
-    """Nothing was stored, because a name is close to one that is stored and may mean the same."""
+    """Nothing was stored, because this may be something that is stored under another name."""
 
-    def __init__(self, *, subjects: Sequence[str] = (), attributes: Sequence[str] = ()):
-        super().__init__("close to a stored name")
-        self.subjects, self.attributes = list(subjects), list(attributes)
+    def __init__(self, similar: Sequence[Slot]):
+        super().__init__("may be stored under another name")
+        self.similar = list(similar)
 
 
 @dataclass(frozen=True)
@@ -303,7 +305,7 @@ class Store:
             before = {r["n"]: r for r in self._slot(db, s, a)}
             others = self._others(db, s) if not before else []
             if not before and not is_new:
-                self._ask(db, subject, attribute, source.quote, now[:10], others)
+                self._ask(db, subject, attribute, source.quote, now[:10])
             n = self._same(before.values(), v, trust, since, since_said, until)
             new = n is None
             if n is None:
@@ -397,27 +399,18 @@ class Store:
             )
         ]
 
-    def _ask(self, db: sqlite3.Connection, subject: str, attribute: str, quote: str, today: str, others: list[str]) -> None:
-        """The same thing under a second name is the one mistake that nothing later can repair: the old value would
-        stay current. So a sign of it is a question to the caller, not a new entry. The signs are a close name, and a
-        sentence with a value that is already held under another name: "Tomas took over from Priya" is about whoever
-        Priya is stored as. A value told today does not count, because one sentence can hold two facts."""
-        if others:
-            close = alike(attribute, others, proper_names=False)
-            words = f" {key(quote)} "
-            for r in db.execute(
-                "SELECT attribute, value_key FROM facts WHERE subject_key = ? AND corrected_by IS NULL AND ends IS NULL "
-                "AND claim = 0 AND recorded < ? ORDER BY n DESC",
-                (subject_key(subject), today),
-            ):
-                if len(r["value_key"]) > 2 and f" {r['value_key']} " in words and r["attribute"] not in close:
-                    close.append(r["attribute"])
-            if close:
-                raise Unsure(attributes=close[:5])
-            return
-        names = [r[0] for r in db.execute("SELECT subject FROM facts GROUP BY subject_key ORDER BY max(n) DESC")]
-        if close := alike(subject, names, proper_names=True):
-            raise Unsure(subjects=close[:5])
+    def _ask(self, db: sqlite3.Connection, subject: str, attribute: str, quote: str, today: str) -> None:
+        """See naming.py. Of each attribute, what holds now, or else what was told last."""
+        slots: dict[tuple[str, str], Slot] = {}
+        told = db.execute(
+            "SELECT f.*, (SELECT json_group_array(quote) FROM sources WHERE fact = f.n) AS quotes FROM facts f "
+            "WHERE corrected_by IS NULL AND claim = 0 ORDER BY ends IS NULL DESC, n DESC"
+        )
+        for r in told:
+            slot = Slot(r["subject"], r["attribute"], r["value"], tuple(json.loads(r["quotes"])), r["recorded"][:10] >= today)
+            slots.setdefault(_slot(r), slot)
+        if similar := may_be(subject, attribute, quote, slots.values()):
+            raise Unsure(similar[:5])
 
     def correct(
         self,
@@ -572,7 +565,7 @@ class Store:
         return Found(
             facts,
             unmatched,
-            known,
+            known if unmatched or not here else [],
             total=len(here),
             earliest=start if start and days and not here and first(start) > days[1] else None,
             ended=len(ranked) if when == "now" and not here else 0,
@@ -594,10 +587,10 @@ class Store:
         asked = [(c, self._hits(db, c)) for c in concepts(query)]
         if about:
             named: set[str] | None = {subject_key(about)}
-            used = set(tokens(about))
+            used, also = set(tokens(about)), set()
         else:
             hits = {c[0]: h for c, h in asked}
-            named, used = who(query, {r["subject_key"] for r in rows.values()}, lambda w: bool(hits.get(w)))
+            named, used, also = who(query, {r["subject_key"] for r in rows.values()}, lambda w: bool(hits.get(w)))
         what = [(c[0], h) for c, h in asked if c[0] not in used]
         unmatched = [w for w, h in what if not h]
         theirs = {n for n, r in rows.items() if named is None or r["subject_key"] in named}
@@ -605,11 +598,14 @@ class Store:
         if not found and named:  # not said about them. Is it said of somebody else that has to do with them?
             theirs = set(rows).intersection(*(h for c, h in asked if c[0] in used)) if used else set()
             found = self._best(rows, theirs, what)
+        if not found and also:  # "Leopold Benedikta conductor": one is a stranger, but what is held of the other helps
+            theirs = {n for c, h in asked if c[0] in also for n in h}
+            rest = [(w, h) for w, h in what if w not in also]
+            found = self._best(rows, theirs, rest) or ({} if any(h for _, h in rest) else dict.fromkeys(theirs, 0.0))
         known: dict[str, str] = {}
-        if named and (unmatched or not found):
-            for n in sorted(rows, reverse=True):
-                if rows[n]["subject_key"] in named:
-                    known.setdefault(rows[n]["attribute_key"], rows[n]["attribute"])
+        for n in sorted(rows, reverse=True) if named else ():
+            if rows[n]["subject_key"] in named:
+                known.setdefault(rows[n]["attribute_key"], rows[n]["attribute"])
         return found, unmatched, list(known.values())[:12]
 
     def _best(self, rows, among: set[int], what: list[tuple[str, dict[int, float]]]) -> dict[int, float]:

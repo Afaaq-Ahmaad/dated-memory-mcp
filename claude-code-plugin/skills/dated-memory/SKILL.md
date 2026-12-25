@@ -26,7 +26,7 @@ What to write:
 What comes back:
 
 - `outcome` claim: a page or an email disagrees with the user. The user's fact was kept. Tell the user about the difference in one sentence and let them decide.
-- `outcome` not_stored: this may belong to something that is stored under the names in the reply. If it does, call again with exactly that name. If it is something else, call again with `is_new`.
+- `outcome` not_stored: this may belong to one of the entries in `similar`. If it does, call again with exactly that subject and attribute. If it is something else, call again with `is_new`.
 - `status` ended: it was true then, not now. `since_first_heard`: nobody said when it began.
 - An empty list: say that you do not know. Do not fill the gap with a guess.
 

@@ -10,7 +10,7 @@ from collections.abc import Callable
 # are one attribute, and to find "employer" when somebody asks where she works. Only near-synonyms
 # belong here, because two different attributes under one name would end each other.
 SAME: tuple[tuple[str, ...], ...] = (
-    ("employer", "works at", "works for", "employed by", "workplace", "company"),
+    ("employer", "works at", "works for", "employed by", "workplace", "company", "affiliation"),
     ("job title", "role", "position", "occupation", "profession"),
     ("home city", "lives in", "city of residence", "residence", "current city"),
     ("phone number", "phone", "mobile", "mobile number", "telephone"),
@@ -33,6 +33,17 @@ ASKED = {
     "manager": ("report",),
 }
 _CANON = {name: group[0] for group in SAME for name in group}
+
+# What people call their relatives. "Mum" today and "my mother" next month is one person.
+KIN = {
+    word: group.split()[0]
+    for group in (
+        "mother mum mom mummy mommy mam mama", "father dad daddy papa", "grandmother grandma granny gran nana nan",
+        "grandfather grandpa granddad grandad", "husband hubby", "fiance fiancé fiancée fiancee", "wife", "partner", "brother",
+        "sister", "son", "daughter", "aunt auntie", "uncle", "cousin", "niece", "nephew", "girlfriend", "boyfriend",
+    )
+    for word in group.split()
+}  # fmt: skip
 
 STOP = frozenset(
     """a about also am an and any anyone anything are as at be been before being but by can could currently did do does
@@ -62,8 +73,13 @@ def key(text: str) -> str:
 
 
 def subject_key(text: str) -> str:
+    """My mother, Mum and the user's mother are one subject."""
     k = key(text)
-    return "user" if k in ME or k in ("the user", "user s", "owner") else k
+    if k in ME or k in ("the user", "user s", "owner"):
+        return "user"
+    rest = re.sub(r"^(?:the )?(?:users?(?: s)?|my|our) ", "", k)
+    named = " ".join(KIN.get(w, w) for w in rest.split())
+    return f"user s {named}" if rest != k or named in KIN else named
 
 
 def attribute_key(text: str) -> str:
@@ -115,13 +131,15 @@ def _near(word: str, names: list[str]) -> bool:
     return any(word == n or (len(n) > 3 and re.fullmatch(f"{n.rstrip('e')}(?:e|s|es|ed|d|ing)?", word)) for n in names)
 
 
-def who(query: str, subjects: set[str], known: Callable[[str], bool]) -> tuple[set[str] | None, set[str]]:
-    """The stored subjects that a question names, and the words that named them.
+def who(query: str, subjects: set[str], known: Callable[[str], bool]) -> tuple[set[str] | None, set[str], set[str]]:
+    """The stored subjects that a question names, the words that named them, and other names in it that occur in
+    the store, such as Leopold when "the conductor is Leopold" is stored and the subject is the choir.
 
     None means that it names nobody. An empty set means that it names somebody who is not stored: "Where does
     Tom work" must not find where Sara works, nor "Sara Byrne" what is known of Sara Kelly. Words side by side
     are taken for one name. Capital letters tell names from other words, if the question uses them at all."""
     said = [(m[0], m[0].casefold(), m.start(), m.end()) for m in re.finditer(r"[^\W_]+", clean(query))]
+    kin = {w[1]: KIN.get(w[1], w[1]) for w in said}
     content = [w for w in said if w[1] not in STOP and len(w[1]) > 1]
     capital = [w for w in content if w[0][0].isupper()]
     telling = 0 < len(capital) < len(content)
@@ -129,7 +147,7 @@ def who(query: str, subjects: set[str], known: Callable[[str], bool]) -> tuple[s
     runs: list[list[str]] = []
     end = -9
     for w in content:
-        named = w[1] in parts and (w in capital or not telling)
+        named = kin[w[1]] in parts and (w in capital or not telling or kin[w[1]] in KIN)
         if named or (telling and w in capital and not known(w[1])):
             if w[2] - end == 1:
                 runs[-1].append(w[1])
@@ -139,10 +157,10 @@ def who(query: str, subjects: set[str], known: Callable[[str], bool]) -> tuple[s
     found: set[str] = set()
     used: set[str] = set()
     for run in runs:
-        words = set(run)
+        words = {kin[w] for w in run}
         fit = {s for s in subjects if words <= set(s.split())} or {s for s in subjects if set(s.split()) <= words}
         found |= fit
-        used |= {w for s in fit for w in s.split()} & words
+        used |= {w for w in run if any(kin[w] in s.split() for s in fit)}
     if found or runs:
-        return found, used
-    return ({"user"} if ME & {w[1] for w in said} and "user" in subjects else None), set()
+        return found, used, {w[1] for w in capital if telling and known(w[1]) and kin[w[1]] not in parts}
+    return ({"user"} if ME & {w[1] for w in said} and "user" in subjects else None), set(), set()

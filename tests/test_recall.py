@@ -112,3 +112,27 @@ def test_an_id_that_is_taken_is_not_given_twice(store, monkeypatch):
     first = store.remember("Sara", "employer", "Acme", user()).fact
     second = store.remember("Tom", "employer", "Globex", user()).fact
     assert (first.id, second.id) == ("faaaaaa", "fbbbbbb")
+
+
+def test_a_stranger_in_the_question_does_not_hide_what_is_held_of_others(store):
+    store.remember("choir", "conductor", "Leopold", user("our conductor is Leopold"))
+    store.remember("Tom", "employer", "Acme", user("Tom is at Acme"))
+    assert values(store.recall("Leopold Benedikta conductor Hugo allergy")) == ["Leopold"]
+    assert values(store.recall("Leopold and Benedikta")) == ["Leopold"] or values(store.recall("Leopold Benedikta")) == [
+        "Leopold"
+    ]
+    assert values(store.recall("Where does Hugo work?")) == []
+    assert values(store.recall("Where does Hugo Leopold work?")) == []
+
+
+def test_a_relative_is_found_under_another_word(store):
+    store.remember("user's mother", "physio", "Fridays", user("My mother's physio is on Fridays"))
+    for question in ("mum physio", "When is Mum's physio?", "mother physio"):
+        assert values(store.recall(question)) == ["Fridays"], question
+
+
+def test_when_nothing_was_held_then_it_says_what_else_is_known(store):
+    store.remember("Yusuf", "city", "Tartu", user("Yusuf lives in Tartu"))
+    store.remember("Yusuf", "job", "Blauwasser", user("Yusuf has a job at Blauwasser from February"), since="2027-02")
+    found = store.recall("Yusuf job", when="2026-03")
+    assert found.facts == [] and "city" in found.known

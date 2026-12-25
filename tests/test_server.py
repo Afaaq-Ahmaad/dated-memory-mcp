@@ -57,8 +57,8 @@ def test_a_close_name_is_a_question_and_not_a_second_entry(store):
     )
     asked = r[1].structured_content
     assert r[1].is_error and asked["outcome"] == "not_stored" and "fact" not in asked
-    assert asked["similar_subjects"] == ["Heron project"] and "Heron" not in asked["message"]
-    assert r[2].is_error and r[2].structured_content["similar_attributes"] == ["launch date"]
+    assert [x["subject"] for x in asked["similar"]] == ["Heron project"] and "Heron" not in asked["message"]
+    assert r[2].is_error and r[2].structured_content["similar"][0]["attribute"] == "launch date"
     assert r[3].structured_content["outcome"] == "changed"
     assert not r[4].is_error and not r[5].is_error
     assert len(store.history("Heron project")) == 3 and not store.history("Heron launch")
@@ -74,7 +74,7 @@ def test_a_sentence_that_names_a_held_value_is_a_question_too(store, clock):
     assert tell("hosting", "Lunacloud", both)["outcome"] == "added"  # one sentence with two facts
     clock.day = "2026-06-20"
     moved = "Tomas took over from Priya"
-    assert tell("owner", "Tomas", moved)["similar_attributes"] == ["lead"]
+    assert tell("owner", "Tomas", moved)["similar"] == [{"subject": "Heron", "attribute": "lead", "value": "Priya"}]
     assert tell("lead", "Tomas", moved)["outcome"] == "changed"
     assert tell("former lead's holiday", "July", "Priya is away in July", is_new=True)["outcome"] == "added"
 
