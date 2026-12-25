@@ -1,7 +1,9 @@
-"""Conversations spread over a year, for a real agent with a memory. Written by hand.
+"""Conversations spread over a year, for a real agent with a memory. Everybody here is invented.
 
-DEV was used to improve the tool descriptions. TEST was written and committed before that began, and was
-only run with the finished ones. Everybody here is invented.
+DEV was used to improve the tool descriptions. TEST was written by hand and committed before that began. It was
+run once with the result (`agents_first.json`), which was bad enough to change the server again, with DEV and TEST
+to try it on. SECOND was made and committed before that change, by a model that knew nothing of the server (see
+`write_lives.py`), and was only run with the finished server.
 
 A life has sessions, each a conversation of its own with nothing carried over but the memory, and questions
 that are asked in December. `right` holds what the answer must contain, `wrong` what it must not. An empty
@@ -10,7 +12,9 @@ that are asked in December. `right` holds what the answer must contain, `wrong` 
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -389,3 +393,18 @@ TEST = (
         ),
     ),
 )
+
+
+def _second() -> tuple[Life, ...]:
+    lives = json.loads((Path(__file__).parent / "lives2.json").read_text())["lives"]
+    return tuple(
+        Life(
+            x["name"],
+            tuple(Session(s["day"], s["says"], {f["name"]: f["text"] for f in s["files"]}) for s in x["sessions"]),
+            tuple(Ask(a["kind"], a["text"], tuple(a["right"]), tuple(a["wrong"])) for a in x["asks"]),
+        )
+        for x in lives
+    )
+
+
+SECOND = _second()

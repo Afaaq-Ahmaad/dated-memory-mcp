@@ -36,13 +36,17 @@ HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(HERE.parent), str(ROOT / "src")]
 from changing_facts import Dated, Overwrite  # noqa: E402
-from lives import DEV, TEST, Ask, Life  # noqa: E402
+from lives import DEV, SECOND, TEST, Ask, Life  # noqa: E402
 from stories import Question, Statement, world  # noqa: E402
 
 CACHE = Path(os.environ.get("AGENT_CACHE", ROOT / ".cache" / "agents"))
 MEMORIES = ("dated", "notes", "overwrite")
 PEOPLE = {"small": 40, "large": 296}
-SETS: dict[str, tuple[int, list[Life]]] = {"dev": (700, DEV), "test": (900, TEST)}  # with the seed of the first
+SETS: dict[str, tuple[int, tuple[Life, ...]]] = {
+    "dev": (700, DEV),
+    "test": (900, TEST),
+    "second": (1100, SECOND),
+}  # with the seed of the first
 MODELS = ("claude-sonnet-5-6", "claude-haiku-5-5")
 ASKED_ON = "2026-12-20"
 AT_ONCE = 4
