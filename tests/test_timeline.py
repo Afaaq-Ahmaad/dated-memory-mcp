@@ -1,0 +1,118 @@
+"""The rules about time, checked on whole sets of statements and in every order."""
+
+import random
+from datetime import date, timedelta
+from itertools import permutations
+
+from conftest import Clock, assistant, user, web
+
+from dated_memory_mcp.dates import first
+from dated_memory_mcp.store import Store
+
+DAY = timedelta(days=1)
+
+
+def holds(store, day: date) -> set[tuple[str, str]]:
+    """What the store says was true on that day. The day of a change belongs to the later value."""
+    return {
+        (f.value, f.trust)
+        for f in store.history("Sara", "employer")
+        if f.status not in ("disputed", "corrected") and first(f.since) <= day and (f.until is None or first(f.until) > day)
+    }
+
+
+def test_a_new_value_ends_the_old_one_and_keeps_it(store, clock):
+    store.remember("Sara", "employer", "Acme", user(), since="2026-01")
+    w = store.remember("Sara", "employer", "Globex", user(), since="2026-04")
+    assert w.outcome == "changed"
+    assert [(f.value, f.until, f.status) for f in w.ended] == [("Acme", "2026-04", "ended")]
+    assert [(f.value, f.status) for f in store.history("Sara")] == [("Globex", "current"), ("Acme", "ended")]
+
+
+def test_news_about_the_past_goes_into_the_past(store):
+    store.remember("Sara", "employer", "Globex", user(), since="2026-04")
+    w = store.remember("Sara", "employer", "Acme", user(), since="2026-01")
+    assert (w.outcome, w.fact.until, [f.value for f in w.current]) == ("past", "2026-04", ["Globex"])
+
+
+def test_something_over_ends_nothing(store):
+    store.remember("Sara", "employer", "Acme", user(), since="2024")
+    w = store.remember("Sara", "employer", "Globex", user(), since="2025-03", until="2025-05")
+    assert (w.outcome, w.fact.status) == ("past", "ended")
+    assert [f.value for f in w.current] == ["Acme"]
+
+
+def test_over_since_an_unknown_day(store):
+    w = store.remember("Sara", "employer", "Acme", user("She used to work at Acme"), until="unknown")
+    assert (w.outcome, w.fact.status, w.fact.until, w.fact.until_said) == ("past", "ended", "2026-06-10", False)
+
+
+def test_the_same_value_with_an_end_closes_it(store, clock):
+    store.remember("Sara", "employer", "Acme", user(), since="2026-01")
+    w = store.remember("Sara", "employer", "acme", user("Sara left Acme in May"), until="2026-05")
+    assert (w.outcome, w.fact.status, w.fact.until, len(w.fact.sources)) == ("confirmed", "ended", "2026-05", 2)
+    assert w.fact.since == "2026-01"
+
+
+def test_a_date_in_the_future_takes_effect_by_itself(store, clock):
+    store.remember("Sara", "employer", "Acme", user(), since="2026-01")
+    w = store.remember("Sara", "employer", "Globex", user("From September she is at Globex"), since="2026-09")
+    assert w.fact.status == "upcoming"
+    assert [f.value for f in store.recall("Sara employer").facts] == ["Acme"]
+    clock.day = "2026-09-02"
+    assert [f.value for f in store.recall("Sara employer").facts] == ["Globex"]
+
+
+def test_back_at_an_earlier_value_is_a_period_of_its_own(store, clock):
+    for day, value in (("2026-01-10", "Acme"), ("2026-03-10", "Globex"), ("2026-05-10", "Acme")):
+        clock.day = day
+        store.remember("Sara", "employer", value, user(f"Sara is at {value}"))
+    assert [(f.value, f.since, f.until) for f in store.history("Sara")] == [
+        ("Acme", "2026-05-10", None),
+        ("Globex", "2026-03-10", "2026-05-10"),
+        ("Acme", "2026-01-10", "2026-03-10"),
+    ]
+
+
+def test_several_at_a_time_stand_beside_each_other(store):
+    store.remember("Sara", "allergy", "peanuts", user(), several=True)
+    w = store.remember("Sara", "allergy", "latex", user(), several=True)
+    assert w.outcome == "added" and [f.value for f in w.current] == ["peanuts"]
+
+
+def test_the_order_of_telling_does_not_matter(tmp_path):
+    """Two clients may write in any order. The same dated statements must give the same timeline."""
+    rng = random.Random(11)
+    people = {"user": user, "assistant": assistant, "web": web}
+    for case in range(60):
+        said = []
+        for month in rng.sample(range(1, 13), 4):
+            end = min(month + rng.randint(1, 3), 12) if rng.random() < 0.25 else None
+            said.append((rng.choice("ABC"), f"2025-{month:02}", f"2025-{end:02}" if end else None, rng.choice(list(people))))
+        seen = set()
+        for i, order in enumerate(permutations(said)):
+            if i % 5:  # every fifth order is plenty
+                continue
+            s = Store(tmp_path / f"{case}-{i}.db", now=Clock("2026-01-15"))
+            for value, since, until, who in order:
+                s.remember("Sara", "employer", value, people[who](), since=since, until=until)
+            days = [date(2025, 1, 1) + DAY * n for n in range(0, 380, 9)]
+            # Of a value that two sources agree on, which one is shown may differ. What is true may not.
+            seen.add(tuple(frozenset(v for v, _ in holds(s, d)) for d in days))
+        assert len(seen) == 1, said
+
+
+def test_at_most_one_open_value_whatever_is_written(tmp_path):
+    rng = random.Random(5)
+    for case in range(150):
+        s = Store(tmp_path / f"{case}.db", now=Clock("2026-01-15"))
+        for _ in range(8):
+            since = rng.choice([None, "2024", f"2025-{rng.randint(1, 12):02}", f"2025-{rng.randint(1, 12):02}-15"])
+            until = rng.choice([None, None, None, "unknown", "2025-12"])
+            s.remember("Sara", "employer", rng.choice("ABCD"), rng.choice([user, web, assistant])(), since=since, until=until)
+            facts = s.history("Sara")
+            assert sum(f.status == "current" and f.until is None for f in facts) <= 1
+            if rng.random() < 0.2:
+                s.forget([rng.choice(facts).id])
+            elif rng.random() < 0.2 and (mine := [f for f in facts if f.status != "corrected"]):
+                s.correct(rng.choice(mine).id, user(), value=rng.choice("ABCD"))

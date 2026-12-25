@@ -1,0 +1,39 @@
+[project]
+name = "dated-memory-mcp"
+version = "0.1.0"
+description = "An MCP memory server in which facts have dates and sources."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Afaq Ahmad" }]
+requires-python = ">=3.12"
+dependencies = ["mcp>=2.4,<3"]
+keywords = ["mcp", "memory", "agents", "sqlite"]
+
+[project.scripts]
+dated-memory-mcp = "dated_memory_mcp.cli:main"
+
+[dependency-groups]
+dev = ["pytest", "ruff", "pyright"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dated_memory_mcp"]
+
+[tool.ruff]
+line-length = 128
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "RUF"]
+ignore = ["E501", "RUF012"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.pyright]
+include = ["src"]
+pythonVersion = "3.12"

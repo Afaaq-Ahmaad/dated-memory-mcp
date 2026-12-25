@@ -1,0 +1,82 @@
+import pytest
+from conftest import user, values, web
+
+from dated_memory_mcp.dates import BadDate
+
+
+@pytest.fixture
+def full(store, clock):
+    clock.day = "2026-01-10"
+    store.remember("Sara", "employer", "Acme", user("Sara works at Acme"))
+    store.remember("Sara", "home city", "Cork", user("Sara lives in Cork"), since="2025")
+    store.remember("Tom", "employer", "Umbrella", user("Tom is at Umbrella"))
+    store.remember("Apollo project", "deadline", "2026-05-01", user("Apollo is due on 1 May"))
+    store.remember("I", "allergy", "peanuts", user("I can't eat peanuts"), several=True)
+    clock.day = "2026-06-10"
+    store.remember("Sara", "works at", "Globex", user("Sara has been at Globex since April"), since="2026-04")
+    return store
+
+
+@pytest.mark.parametrize(
+    ("query", "when", "expected"),
+    [
+        ("Where does Sara work?", "now", ["Globex"]),
+        ("Where did Sara work in March?", "2026-03", ["Acme"]),
+        ("Sara's employer", "2026-04", ["Globex", "Acme"]),  # the month in which it changed
+        ("Sara employer", "2026-01..2026-06", ["Globex", "Acme"]),
+        ("Sara employer", "any", ["Globex", "Acme"]),
+        ("Where does Sara live?", "now", ["Cork"]),
+        ("Who works at Umbrella?", "now", ["Umbrella"]),
+        ("What am I allergic to? allergy", "now", ["peanuts"]),
+        ("When is the Apollo deadline?", "now", ["2026-05-01"]),
+    ],
+)
+def test_words_and_dates(full, query, when, expected):
+    assert values(full.recall(query, when=when)) == expected
+
+
+def test_never_said(full):
+    found = full.recall("Where does Sara go on holiday?")
+    assert (found.facts, found.unmatched) == ([], ["go", "holiday"])
+    assert set(found.known) == {"employer", "home city"}
+    assert full.recall("Where does Bruno work?").facts == []  # nobody of that name, so not Sara's employer either
+    assert full.recall("quarterly budget").facts == []
+
+
+def test_before_the_first_record(full):
+    found = full.recall("Where did Sara work?", when="2019")
+    assert (found.facts, found.earliest) == ([], "2026-01-10")
+
+
+def test_nothing_holds_any_more(full):
+    full.remember("Tom", "employer", "Umbrella", user("Tom has left Umbrella"), until="2026-05")
+    found = full.recall("Tom employer")
+    assert (found.facts, found.ended) == ([], 1)
+
+
+def test_about_is_exact(full):
+    full.remember("Sara Byrne", "employer", "Hooli", user("Sara Byrne is at Hooli"))
+    assert values(full.recall("employer", about="sara")) == ["Globex"]
+    assert values(full.recall("", about="user")) == ["peanuts"]
+
+
+def test_the_users_word_ranks_before_a_page(full):
+    full.remember("Lena", "employer", "Hooli", web("Lena works at Hooli"))
+    full.remember("Lena Maria", "employer", "Stark", user("Lena Maria works at Stark"))
+    assert values(full.recall("Lena employer")) == ["Stark", "Hooli"]
+
+
+def test_a_date_that_is_none(full):
+    for bad in ("soon", "2026-13", "2026-02-30", "2026-05..2026-01", "26-1-1"):
+        with pytest.raises(BadDate):
+            full.recall("Sara", when=bad)
+
+
+def test_one_attribute_under_two_names(full):
+    assert {f.attribute for f in full.history("Sara") if f.value in ("Acme", "Globex")} == {"employer"}
+
+
+def test_a_question_cannot_break_the_search(full):
+    for odd in ('"', "Sara AND", "NEAR(a b)", "col:val*", "'; DROP TABLE facts; --", "(", "🎂", "^a"):
+        full.recall(odd)
+    assert values(full.recall("Sara employer")) == ["Globex"]
